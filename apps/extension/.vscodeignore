@@ -1,0 +1,6 @@
+node_modules
+src
+esbuild.js
+jest.config.js
+tsconfig.json
+**/*.test.ts

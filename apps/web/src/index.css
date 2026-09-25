@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: #0a0a0a;
+  --color-surface: #111111;
+  --color-surface-hover: #1a1a1a;
+  --color-border: #222222;
+  --color-primary: #3b82f6;
+  --color-text: #ededed;
+  --color-text-muted: #888888;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text);
+  }
+}
+
+/* Heatmap Colors */
+.heatmap-empty { fill: #1a1a1a; }
+.heatmap-low { fill: #1e3a8a; }
+.heatmap-medium { fill: #2563eb; }
+.heatmap-high { fill: #3b82f6; }
+.heatmap-very-high { fill: #60a5fa; }

@@ -1,0 +1,92 @@
+{
+  "name": "codestreak-tracker",
+  "displayName": "CodeStreak",
+  "description": "Automatic coding consistency tracker",
+  "version": "1.0.0",
+  "publisher": "codestreak",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "codestreak.showStatus",
+        "title": "CodeStreak: Show Status"
+      },
+      {
+        "command": "codestreak.stopSession",
+        "title": "CodeStreak: Stop Session"
+      },
+      {
+        "command": "codestreak.syncSessions",
+        "title": "CodeStreak: Sync Sessions"
+      },
+      {
+        "command": "codestreak.openDashboard",
+        "title": "CodeStreak: Open Dashboard"
+      },
+      {
+        "command": "codestreak.login",
+        "title": "CodeStreak: Login"
+      },
+      {
+        "command": "codestreak.logout",
+        "title": "CodeStreak: Logout"
+      },
+      {
+        "command": "codestreak.authStatus",
+        "title": "CodeStreak: Authentication Status"
+      }
+    ],
+    "configuration": {
+      "title": "CodeStreak",
+      "properties": {
+        "codestreak.idleThresholdMinutes": {
+          "type": "number",
+          "default": 5,
+          "description": "Inactivity duration (in minutes) before a coding session automatically ends."
+        },
+        "codestreak.enableTracking": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic coding activity tracking."
+        },
+        "codestreak.autoSync": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically sync pending sessions to the backend."
+        },
+        "codestreak.backendUrl": {
+          "type": "string",
+          "default": "http://localhost:5000",
+          "description": "CodeStreak backend API base URL."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.80.0",
+    "@types/node": "^18.0.0",
+    "@types/jest": "^29.5.0",
+    "typescript": "^5.1.0",
+    "jest": "^29.5.0",
+    "ts-jest": "^29.1.0",
+    "esbuild": "^0.19.0"
+  },
+  "dependencies": {
+    "@codestreak/shared": "*"
+  }
+}
