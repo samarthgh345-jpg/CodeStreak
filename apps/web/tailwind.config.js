@@ -7,13 +7,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: '#0a0a0a',
-        surface: '#111111',
-        surfaceHover: '#1a1a1a',
-        border: '#222222',
-        primary: '#3b82f6',
-        text: '#ededed',
-        textMuted: '#888888',
+        background: 'var(--color-background)',
+        surface: 'var(--color-surface)',
+        surfaceHover: 'var(--color-surface-hover)',
+        border: 'var(--color-border)',
+        primary: 'var(--color-primary)',
+        text: 'var(--color-text)',
+        textMuted: 'var(--color-text-muted)',
+        sidebar: {
+          bg: 'var(--color-sidebar-bg)',
+          border: 'var(--color-sidebar-border)',
+          text: 'var(--color-sidebar-text)',
+          muted: 'var(--color-sidebar-text-muted)',
+          active: 'var(--color-sidebar-active)',
+        }
       }
     },
   },

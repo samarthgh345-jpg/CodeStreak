@@ -7,6 +7,11 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ActivityPage } from './pages/ActivityPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 
+import { ProjectsPage } from './pages/ProjectsPage';
+import { IntegrationsPage } from './pages/IntegrationsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { ProfilePage } from './pages/ProfilePage';
+
 function App() {
   return (
     <AuthProvider>
@@ -18,6 +23,11 @@ function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/activity" element={<ActivityPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/integrations" element={<IntegrationsPage />} />
+            <Route path="/integrations/github/callback" element={<IntegrationsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
           </Route>
           <Route path="*" element={<Navigate to="/login" replace />} />

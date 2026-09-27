@@ -4,6 +4,10 @@ import helmet from 'helmet';
 import healthRoutes from './routes/healthRoutes';
 import sessionRoutes from './routes/sessionRoutes';
 import authRoutes from './routes/authRoutes';
+import integrationRoutes from './routes/integrationRoutes';
+import activityRoutes from './routes/activityRoutes';
+import analyticsRoutes from './routes/analyticsRoutes';
+import projectsRoutes from './routes/projectsRoutes';
 import { notFoundHandler } from './middleware/notFound';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -26,6 +30,10 @@ app.use(express.json({ limit: '100kb' })); // Added 100kb limit to JSON parsing 
 app.use('/api', healthRoutes);
 app.use('/api', sessionRoutes);
 app.use('/api', authRoutes);
+app.use('/api', activityRoutes);
+app.use('/api', analyticsRoutes);
+app.use('/api/integrations', integrationRoutes);
+app.use('/api/projects', projectsRoutes);
 
 // Error Handling
 app.use(notFoundHandler);

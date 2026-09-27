@@ -1,0 +1,24 @@
+export type ProjectSource = 'VSCODE' | 'GITHUB' | 'ALL';
+
+export interface ProjectMetrics {
+  projectKey: string;
+  projectName: string;
+  sources: ProjectSource[];
+  codingTimeSeconds: number;
+  sessionCount: number;
+  activityCount: number;
+  githubCommitCount: number;
+  codingDays: number;
+  lastActivityDate: string;
+  languages: string[];
+}
+
+export interface ProjectsResponse {
+  projects: ProjectMetrics[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    pages: number;
+  };
+}

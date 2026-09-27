@@ -46,6 +46,63 @@ The system is organized into a monorepo consisting of three main components comm
                   Dashboard
 ```
 
+## Activity Source Architecture
+
+CodeStreak is evolving from a VS Code-only tracking tool into a multi-source developer intelligence platform.
+Currently, CodeStreak natively receives activity from VS Code, but the backend is designed to accept multiple sources through a generic `CodingActivity` architecture.
+
+```text
+VS Code ─────┐
+GitHub ──────┤
+LeetCode ────┤ (Planned)
+             ▼
+      Activity Source
+             ▼
+     Activity Normalizer
+             ▼
+       CodeStreak API
+             ▼
+    MongoDB (CodingActivity)
+```
+
+### Projects Intelligence
+
+The **Projects** page unifies developer project data securely across multiple sources without unsafe automatic merging or fabricating duration.
+
+- **VS Code →** Contributes `coding time`, `session count`, and `languages` based on accurate `Session` telemetry.
+- **GitHub →** Contributes `activity count`, `commit count`, and metadata based on exact webhook/polling occurrences. 
+- **Aggregation →** CodeStreak dynamically groups intelligence on the backend allowing robust analytics (multi-source filtering, 366-day paginated limits, language composition, recent activity dates). **GitHub commits are explicitly never converted into fake coding duration**.
+
+- **Generic Representation:** Raw activity objects are parsed by source-specific adapters (`VSCodeActivitySource`) and transformed via the `ActivityNormalizer` into a standardized `CodingActivity`.
+- **User Isolation & Privacy:** The normalization layer strips all secrets, forces user-ownership verification, and guarantees no source code leaves the normalization boundary.
+- **Idempotency:** A unique composite constraint (`userId` + `source` + `sourceActivityId`) ensures duplicate events from any external platform are safely ignored.
+
+## GitHub Integration
+
+CodeStreak supports connecting a GitHub account to automatically track your commits. 
+
+**Architecture & Reliability:**
+- CodeStreak initiates a standard OAuth web flow asking for `repo` and `read:user` scopes, secured with CSRF state protection.
+- The `Integration` model securely stores the GitHub access token server-side (`select: false` to prevent accidental leakage). Tokens are never exposed to the frontend or included in error messages.
+- The user can trigger a manual sync which securely paginates through commit data from accessible repositories for a bounded **rolling 30-day UTC window**.
+- **Idempotency:** Commit SHA guarantees duplicate syncs never pollute the database.
+- **Graceful Fault Tolerance:** Fetching handles GitHub rate limits and revoked authorizations appropriately (429/403) by surfacing exact errors to the UI and skipping inaccessible repositories individually without aborting the entire sync process.
+- **Disconnect:** The user can disconnect at any time, which securely destroys the `Integration` document and token while safely preserving all historical `CodingActivity`.
+
+**Environment Setup:**
+To enable GitHub integration locally, configure your GitHub OAuth application and add the following to `apps/backend/.env`:
+* `GITHUB_CLIENT_ID`: Your GitHub OAuth App Client ID
+* `GITHUB_CLIENT_SECRET`: Your GitHub OAuth App Client Secret
+* `GITHUB_CALLBACK_URL`: `http://localhost:5173/integrations/github/callback`
+
+## Unified Analytics (Phase 9.4)
+
+CodeStreak features a unified analytics engine (`GET /api/analytics`) that aggregates data from both the active tracker (VS Code) and passive sources (GitHub). 
+
+**Important Data Distinctions:**
+- **VS Code:** Duration-based metrics are calculated strictly from active `Session` records.
+- **GitHub:** Commits are considered discrete activity events (counted in `CodingActivity`). CodeStreak strictly avoids fabricating arbitrary coding time for GitHub commits, maintaining analytic credibility. Commit activity contributes to "total activities" but NOT "coding duration".
+
 ## Repository Structure
 
 ```text
@@ -141,6 +198,42 @@ CodeStreak dynamically computes user coding streaks from underlying session acti
 * **Current Streak:** The consecutive number of UTC days you've coded, continuing through today or yesterday. Drops to `0` if two consecutive midnights pass with no activity.
 * **Longest Streak:** The maximum consecutive sequence of coding days recorded historically.
 * **Coding Days:** The total number of unique days the user has recorded a valid session.
+
+## Unified Activity Timeline
+
+CodeStreak provides a consolidated timeline of all developer activity across sources (e.g., VS Code, GitHub) via:
+* `GET /api/activity`
+
+**Features:**
+* **Authentication:** Requires `Authorization: Bearer <token>` and enforces strict isolation using `req.user.userId`.
+* **Pagination:** Supports `page` (default `1`) and `limit` (default `20`, max `100`).
+* **Filtering:** Supports `source` (`VSCODE`, `GITHUB`, `LEETCODE`) and date ranges (`startDate`, `endDate`).
+* **Privacy:** Tokens and OAuth credentials are never returned.
+
+**Example Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "activities": [
+      {
+        "id": "64abcd1234567890",
+        "source": "GITHUB",
+        "activityType": "COMMIT",
+        "startedAt": "2026-09-25T14:30:00Z",
+        "title": "Fix authentication middleware",
+        "projectName": "codestreak"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "totalPages": 1
+    }
+  }
+}
+```
 
 ## Coding Activity Insights
 

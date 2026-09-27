@@ -30,3 +30,61 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
 
   return data;
 }
+
+export async function getActivities(params?: {
+  page?: number;
+  limit?: number;
+  source?: string;
+  startDate?: string;
+  endDate?: string;
+}) {
+  const urlParams = new URLSearchParams();
+  if (params?.page) urlParams.append('page', params.page.toString());
+  if (params?.limit) urlParams.append('limit', params.limit.toString());
+  if (params?.source && params.source !== 'ALL') urlParams.append('source', params.source);
+  if (params?.startDate) urlParams.append('startDate', params.startDate);
+  if (params?.endDate) urlParams.append('endDate', params.endDate);
+
+  const query = urlParams.toString();
+  const endpoint = query ? `/api/activity?${query}` : '/api/activity';
+  
+  return apiFetch(endpoint);
+}
+
+export async function getUnifiedAnalytics(params?: {
+  source?: string;
+  startDate?: string;
+  endDate?: string;
+}) {
+  const urlParams = new URLSearchParams();
+  if (params?.source && params.source !== 'ALL') urlParams.append('source', params.source);
+  if (params?.startDate) urlParams.append('startDate', params.startDate);
+  if (params?.endDate) urlParams.append('endDate', params.endDate);
+
+  const query = urlParams.toString();
+  const endpoint = query ? `/api/analytics?${query}` : '/api/analytics';
+  
+  return apiFetch(endpoint);
+}
+
+export async function getProjects(params?: {
+  page?: number;
+  limit?: number;
+  source?: string;
+  startDate?: string;
+  endDate?: string;
+  search?: string;
+}) {
+  const urlParams = new URLSearchParams();
+  if (params?.page) urlParams.append('page', params.page.toString());
+  if (params?.limit) urlParams.append('limit', params.limit.toString());
+  if (params?.source && params.source !== 'ALL') urlParams.append('source', params.source);
+  if (params?.startDate) urlParams.append('startDate', params.startDate);
+  if (params?.endDate) urlParams.append('endDate', params.endDate);
+  if (params?.search) urlParams.append('search', params.search);
+
+  const query = urlParams.toString();
+  const endpoint = query ? `/api/projects?${query}` : '/api/projects';
+  
+  return apiFetch(endpoint);
+}
