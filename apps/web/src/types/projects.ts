@@ -11,6 +11,7 @@ export interface ProjectMetrics {
   codingDays: number;
   lastActivityDate: string;
   languages: string[];
+  githubUrl?: string;
 }
 
 export interface ProjectsResponse {

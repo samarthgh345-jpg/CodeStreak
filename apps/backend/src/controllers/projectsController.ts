@@ -103,6 +103,7 @@ export const getProjects = async (req: Request, res: Response) => {
             githubCommitCount: { 
               $sum: { $cond: [{ $and: [{ $eq: ['$source', ActivitySourceType.GITHUB] }, { $eq: ['$activityType', ActivityType.COMMIT] }] }, 1, 0] } 
             },
+            githubUrls: { $addToSet: { $cond: [{ $eq: ['$source', ActivitySourceType.GITHUB] }, '$metadata.githubUrl', null] } },
             lastActivityDate: { $max: '$startedAt' },
             languages: { $addToSet: '$language' },
             sources: { $addToSet: '$source' },
@@ -117,6 +118,23 @@ export const getProjects = async (req: Request, res: Response) => {
 
       for (const item of activityAgg) {
         const pName = item._id || 'Unknown Project';
+
+        let repoUrl: string | undefined;
+        if (item.githubUrls && Array.isArray(item.githubUrls)) {
+          const validUrl = item.githubUrls.find((u: any) => typeof u === 'string' && u.startsWith('https://github.com/'));
+          if (validUrl) {
+            try {
+              const urlObj = new URL(validUrl);
+              if (urlObj.origin === 'https://github.com') {
+                const parts = urlObj.pathname.split('/').filter(Boolean);
+                if (parts.length >= 2) {
+                  repoUrl = `https://github.com/${parts[0]}/${parts[1]}`;
+                }
+              }
+            } catch (e) {}
+          }
+        }
+
         if (projectMap.has(pName)) {
           const existing = projectMap.get(pName);
           existing.sources = Array.from(new Set([...existing.sources, ...item.sources]));
@@ -129,6 +147,9 @@ export const getProjects = async (req: Request, res: Response) => {
           if (!existing.lastActivityDate || new Date(item.lastActivityDate) > new Date(existing.lastActivityDate)) {
             existing.lastActivityDate = item.lastActivityDate;
           }
+          if (repoUrl && !existing.githubUrl) {
+            existing.githubUrl = repoUrl;
+          }
         } else {
           projectMap.set(pName, {
             projectKey: `project:${pName}`,
@@ -140,7 +161,8 @@ export const getProjects = async (req: Request, res: Response) => {
             githubCommitCount: item.githubCommitCount,
             uniqueDays: new Set(item.uniqueDays.filter(Boolean)),
             lastActivityDate: item.lastActivityDate,
-            languages: new Set(item.languages.filter(Boolean))
+            languages: new Set(item.languages.filter(Boolean)),
+            githubUrl: repoUrl
           });
         }
       }

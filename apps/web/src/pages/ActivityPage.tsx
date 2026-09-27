@@ -193,7 +193,17 @@ export function ActivityPage() {
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="font-bold text-text">{act.title || act.projectName || 'Untitled'}</span>
+                        {act.source === 'GITHUB' && act.metadata?.githubUrl && act.metadata.githubUrl.startsWith('https://github.com/') ? (
+                          <a href={act.metadata.githubUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-primary hover:underline flex items-center gap-1">
+                            {act.title || act.projectName || 'Untitled'} ↗
+                          </a>
+                        ) : act.source === 'LEETCODE' && act.metadata?.titleSlug ? (
+                          <a href={`https://leetcode.com/problems/${act.metadata.titleSlug}/`} target="_blank" rel="noopener noreferrer" className="font-bold text-primary hover:underline flex items-center gap-1">
+                            {act.title || 'Untitled'} ↗
+                          </a>
+                        ) : (
+                          <span className="font-bold text-text">{act.title || act.projectName || 'Untitled'}</span>
+                        )}
                         <span className="px-2 py-0.5 rounded-full bg-background border border-border text-xs text-textMuted font-medium">
                           {formatActivityType(act.activityType)}
                         </span>

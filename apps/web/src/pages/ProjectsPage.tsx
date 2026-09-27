@@ -3,7 +3,7 @@ import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { getProjects } from '../lib/api';
 import type { ProjectsResponse } from '../types/projects';
 import { formatDuration } from '../utils/format';
-import { Folder, Clock, Activity, ArrowRight, Search, GitBranch, Code2, Calendar } from 'lucide-react';
+import { Folder, Clock, Activity, Search, GitBranch, Code2, Calendar } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { format, subDays } from 'date-fns';
 
@@ -227,9 +227,16 @@ export function ProjectsPage() {
                   <Calendar size={14} /> 
                   {project.lastActivityDate ? `Active ${format(new Date(project.lastActivityDate), 'MMM d, yyyy')}` : 'No activity'}
                 </span>
-                <span className="group-hover:text-primary transition-colors cursor-pointer flex items-center gap-1">
-                  Details <ArrowRight size={14} />
-                </span>
+                {project.githubUrl && (
+                  <a
+                    href={project.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group-hover:text-primary transition-colors cursor-pointer flex items-center gap-1 font-medium"
+                  >
+                    Open on GitHub ↗
+                  </a>
+                )}
               </div>
             </div>
           ))}
