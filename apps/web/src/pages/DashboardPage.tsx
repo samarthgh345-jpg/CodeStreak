@@ -351,7 +351,18 @@ export function DashboardPage() {
                       <div key={project.projectKey} className="flex items-center justify-between p-2 hover:bg-background/50 rounded-lg transition-colors -mx-2">
                         <div className="flex items-center gap-3 truncate pr-4">
                           <Folder size={16} className="text-purple-500 shrink-0" />
-                          <span className="font-medium text-sm text-text truncate">{project.projectName}</span>
+                          {project.githubUrl ? (
+                            <a
+                              href={project.githubUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="font-medium text-sm text-primary hover:underline truncate flex items-center gap-1"
+                            >
+                              {project.projectName} ↗
+                            </a>
+                          ) : (
+                            <span className="font-medium text-sm text-text truncate">{project.projectName}</span>
+                          )}
                         </div>
                         <div className="text-right shrink-0">
                            {project.codingTimeSeconds > 0 && <div className="text-sm font-bold text-text">{formatDuration(project.codingTimeSeconds)}</div>}
