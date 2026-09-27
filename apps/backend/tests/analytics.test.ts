@@ -135,7 +135,7 @@ describe('Unified Analytics API', () => {
       
       expect(summary.totalSessions).toBe(2);
       expect(summary.codingTimeSeconds).toBe(7200);
-      expect(summary.totalActivities).toBe(2);
+      expect(summary.totalActivities).toBe(4);
       expect(summary.githubCommits).toBe(2);
       expect(summary.averageSessionSeconds).toBe(3600);
       
@@ -150,7 +150,7 @@ describe('Unified Analytics API', () => {
       expect(res.status).toBe(200);
       const { summary } = res.body.data;
       expect(summary.totalSessions).toBe(2);
-      expect(summary.totalActivities).toBe(0); // Since we didn't mock VS_CODE CodingActivity, only Session exists
+      expect(summary.totalActivities).toBe(2); // Since we didn't mock VS_CODE CodingActivity, only Session exists, but now they count!
       expect(summary.githubCommits).toBe(0);
     });
 
@@ -204,11 +204,11 @@ describe('Unified Analytics API', () => {
       
       const ts = activityByLanguage.find((l: any) => l.language === 'TypeScript');
       expect(ts.codingTimeSeconds).toBe(3600);
-      expect(ts.activityCount).toBe(2);
+      expect(ts.activityCount).toBe(3);
       
       const py = activityByLanguage.find((l: any) => l.language === 'Python');
       expect(py.codingTimeSeconds).toBe(3600);
-      expect(py.activityCount).toBe(0);
+      expect(py.activityCount).toBe(1);
     });
   });
 });

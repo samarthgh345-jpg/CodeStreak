@@ -117,7 +117,8 @@ export async function getUnifiedAnalytics(req: Request, res: Response, next: Nex
         {
           $group: {
             _id: { $ifNull: ['$language', 'Unknown'] },
-            codingSeconds: { $sum: '$durationSeconds' }
+            codingSeconds: { $sum: '$durationSeconds' },
+            sessions: { $sum: 1 }
           }
         }
       ]),
@@ -136,7 +137,8 @@ export async function getUnifiedAnalytics(req: Request, res: Response, next: Nex
         {
           $group: {
             _id: { $ifNull: ['$projectName', 'Unknown'] },
-            codingSeconds: { $sum: '$durationSeconds' }
+            codingSeconds: { $sum: '$durationSeconds' },
+            sessions: { $sum: 1 }
           }
         }
       ]),
@@ -158,7 +160,7 @@ export async function getUnifiedAnalytics(req: Request, res: Response, next: Nex
       codingTimeSeconds += s.durationSeconds;
     });
 
-    let totalActivities = activities.length;
+    let totalActivities = activities.length + sessions.length;
     let githubCommits = activities.filter(a => a.source === ActivitySourceType.GITHUB && a.activityType === ActivityType.COMMIT).length;
 
     let averageSessionSeconds = totalSessions > 0 ? Math.floor(codingTimeSeconds / totalSessions) : 0;
@@ -169,9 +171,8 @@ export async function getUnifiedAnalytics(req: Request, res: Response, next: Nex
       activityBySourceMap.set(a.source, (activityBySourceMap.get(a.source) || 0) + 1);
     });
     if (filterSource !== ActivitySourceType.GITHUB && sessions.length > 0) {
-       // Only add VS Code explicitly if not filtered out, though it should technically only reflect `CodingActivity` per requirements if we strictly count "activities" 
-       // The prompt says "If VS Code CodingActivity records do not exist yet, do NOT fabricate them... It is acceptable for GitHub to appear while VS Code CodingActivity is absent."
-       // I will leave ActivityBySource to strictly map `CodingActivity` as requested, avoiding fabricating records.
+       const existing = activityBySourceMap.get(ActivitySourceType.VS_CODE) || 0;
+       activityBySourceMap.set(ActivitySourceType.VS_CODE, existing + sessions.length);
     }
     const activityBySource = Array.from(activityBySourceMap.entries()).map(([source, count]) => ({ source, count }));
 
@@ -179,7 +180,7 @@ export async function getUnifiedAnalytics(req: Request, res: Response, next: Nex
     const dailyMap = new Map<string, { date: string; totalActivities: number; githubCommits: number; codingTimeSeconds: number }>();
     
     sessionDailyAgg.forEach(s => {
-      dailyMap.set(s._id, { date: s._id, totalActivities: 0, githubCommits: 0, codingTimeSeconds: s.codingSeconds });
+      dailyMap.set(s._id, { date: s._id, totalActivities: s.sessions, githubCommits: 0, codingTimeSeconds: s.codingSeconds });
     });
     activityDailyAgg.forEach(a => {
       const existing = dailyMap.get(a._id) || { date: a._id, totalActivities: 0, githubCommits: 0, codingTimeSeconds: 0 };
@@ -216,7 +217,7 @@ export async function getUnifiedAnalytics(req: Request, res: Response, next: Nex
     const languageMap = new Map<string, { language: string; codingTimeSeconds: number; activityCount: number }>();
     sessionLanguageAgg.forEach(s => {
       if (s._id !== 'Unknown') {
-        languageMap.set(s._id, { language: s._id, codingTimeSeconds: s.codingSeconds, activityCount: 0 });
+        languageMap.set(s._id, { language: s._id, codingTimeSeconds: s.codingSeconds, activityCount: s.sessions });
       }
     });
     activityLanguageAgg.forEach(a => {
@@ -236,7 +237,7 @@ export async function getUnifiedAnalytics(req: Request, res: Response, next: Nex
     const projectMap = new Map<string, { project: string; codingTimeSeconds: number; activityCount: number }>();
     sessionProjectAgg.forEach(s => {
       if (s._id !== 'Unknown') {
-        projectMap.set(s._id, { project: s._id, codingTimeSeconds: s.codingSeconds, activityCount: 0 });
+        projectMap.set(s._id, { project: s._id, codingTimeSeconds: s.codingSeconds, activityCount: s.sessions });
       }
     });
     activityProjectAgg.forEach(a => {

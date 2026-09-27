@@ -150,6 +150,7 @@ export const getProjects = async (req: Request, res: Response) => {
     const projects = Array.from(projectMap.values()).map(p => {
       p.codingDays = p.uniqueDays.size;
       p.languages = Array.from(p.languages);
+      p.activityCount += p.sessionCount;
       delete p.uniqueDays;
       return p;
     });
