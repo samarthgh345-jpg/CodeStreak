@@ -13,6 +13,10 @@ import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
 
+// Trust proxy is required when hosted on platforms like Render that use a reverse proxy,
+// otherwise express-rate-limit will throw ERR_ERL_UNEXPECTED_X_FORWARDED_FOR.
+app.set('trust proxy', 1);
+
 // Middleware
 // Use Helmet for basic HTTP security headers.
 // Safe defaults are used.
