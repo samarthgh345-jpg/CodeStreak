@@ -11,12 +11,18 @@ let syncService: SyncService;
 let authService: AuthService;
 let statusBarItem: vscode.StatusBarItem;
 
+let isTrackingEnabled: boolean = true;
+let isAutoSyncEnabled: boolean = true;
+
 export function activate(context: vscode.ExtensionContext) {
   Logger.info('CodeStreak extension activating...');
 
   const config = vscode.workspace.getConfiguration('codestreak');
   const idleThreshold = config.get<number>('idleThresholdMinutes', 5);
   const backendUrl = config.get<string>('backendUrl', 'http://localhost:3001');
+
+  isTrackingEnabled = config.get<boolean>('enableTracking', true);
+  isAutoSyncEnabled = config.get<boolean>('autoSync', true);
 
   // Setup Status Bar
   statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
@@ -39,9 +45,8 @@ export function activate(context: vscode.ExtensionContext) {
 
   // Setup Activity Tracker
   activityTracker = new ActivityTracker(event => {
-    const trackingEnabled = vscode.workspace.getConfiguration('codestreak').get<boolean>('enableTracking', true);
-    if (!trackingEnabled) {
-      Logger.info('Activity ignored because tracking is disabled (codestreak.enableTracking = false)');
+    if (!isTrackingEnabled) {
+      Logger.info('Activity ignored because tracking is disabled (isTrackingEnabled = false)');
       return;
     }
 
@@ -58,8 +63,21 @@ export function activate(context: vscode.ExtensionContext) {
   // Setup Sync Service
   syncService = new SyncService(context.globalState, backendUrl, authService, (prefs) => {
     Logger.info(`CodeStreak: Applying preferences from server: ${JSON.stringify(prefs)}`);
-    if (prefs && prefs.idleTimeoutMinutes) {
-      sessionManager.setIdleThresholdMinutes(prefs.idleTimeoutMinutes);
+    if (prefs) {
+      if (prefs.idleTimeoutMinutes !== undefined) {
+        sessionManager.setIdleThresholdMinutes(prefs.idleTimeoutMinutes);
+      }
+      
+      const newTracking = prefs.enableTracking !== undefined ? prefs.enableTracking : vscode.workspace.getConfiguration('codestreak').get<boolean>('enableTracking', true);
+      if (isTrackingEnabled && !newTracking) {
+        Logger.info('CodeStreak: Tracking disabled remotely, finalizing active session.');
+        sessionManager.finalizeSession();
+      }
+      isTrackingEnabled = newTracking;
+
+      const newAutoSync = prefs.autoSync !== undefined ? prefs.autoSync : vscode.workspace.getConfiguration('codestreak').get<boolean>('autoSync', true);
+      isAutoSyncEnabled = newAutoSync;
+      syncService.setAutoSyncEnabled(newAutoSync);
     }
   });
   syncService.start();
@@ -86,7 +104,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   const syncSessionsCmd = vscode.commands.registerCommand('codestreak.syncSessions', async () => {
     vscode.window.showInformationMessage('CodeStreak: Attempting to sync sessions...');
-    await syncService.sync();
+    await syncService.sync(true);
     const pendingCount = sessionManager.getPendingSessions().length;
     vscode.window.showInformationMessage(`CodeStreak: Sync complete. ${pendingCount} pending session(s) remain.`);
   });

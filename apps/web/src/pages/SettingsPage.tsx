@@ -12,11 +12,16 @@ export function SettingsPage() {
 
   const [strictStreakMode, setStrictStreakMode] = useState(user?.preferences?.strictStreakMode ?? false);
   const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState(user?.preferences?.idleTimeoutMinutes ?? 5);
+  const [enableTracking, setEnableTracking] = useState(user?.preferences?.enableTracking ?? true);
+  const [autoSync, setAutoSync] = useState(user?.preferences?.autoSync ?? true);
+  
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
 
   const hasChanges = strictStreakMode !== (user?.preferences?.strictStreakMode ?? false) ||
-                     idleTimeoutMinutes !== (user?.preferences?.idleTimeoutMinutes ?? 5);
+                     idleTimeoutMinutes !== (user?.preferences?.idleTimeoutMinutes ?? 5) ||
+                     enableTracking !== (user?.preferences?.enableTracking ?? true) ||
+                     autoSync !== (user?.preferences?.autoSync ?? true);
 
   const isGoogleLinked = user?.authProvider === 'google' || user?.authProvider === 'both' || !!user?.googleId;
 
@@ -24,7 +29,7 @@ export function SettingsPage() {
     setIsSaving(true);
     setSaveMessage(null);
     try {
-      const res = await updatePreferences({ strictStreakMode, idleTimeoutMinutes });
+      const res = await updatePreferences({ strictStreakMode, idleTimeoutMinutes, enableTracking, autoSync });
       if (res.success && res.data?.preferences) {
         setSaveMessage({ type: 'success', text: 'Settings saved successfully.' });
         if (user) {
@@ -189,8 +194,28 @@ export function SettingsPage() {
                   <option value={15}>15 minutes</option>
                 </select>
               </div>
+              <div className="pt-4 border-t border-border flex items-center justify-between">
+                <div>
+                  <h4 className="font-medium text-text text-sm">Enable Activity Tracking</h4>
+                  <p className="text-xs text-textMuted mt-1">Record new coding sessions automatically.</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" className="sr-only peer" checked={enableTracking} onChange={(e) => setEnableTracking(e.target.checked)} />
+                  <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                </label>
+              </div>
+              <div className="pt-4 border-t border-border flex items-center justify-between">
+                <div>
+                  <h4 className="font-medium text-text text-sm">Automatic Sync</h4>
+                  <p className="text-xs text-textMuted mt-1">Automatically sync completed sessions to CodeStreak.</p>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" className="sr-only peer" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} />
+                  <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                </label>
+              </div>
               <p className="text-xs text-textMuted pt-2">
-                * The idle timeout overrides your VS Code local settings when authenticated.
+                * These settings override your VS Code local configuration when authenticated.
               </p>
             </div>
           </div>

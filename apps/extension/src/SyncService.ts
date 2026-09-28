@@ -12,12 +12,17 @@ export class SyncService {
   private authService: AuthService;
   private intervalId: NodeJS.Timeout | null = null;
   private onPreferencesFetched?: (prefs: any) => void;
+  private autoSyncEnabled: boolean = true;
 
   constructor(storage: StorageService, backendUrl: string, authService: AuthService, onPreferencesFetched?: (prefs: any) => void) {
     this.storage = storage;
     this.backendUrl = backendUrl;
     this.authService = authService;
     this.onPreferencesFetched = onPreferencesFetched;
+  }
+
+  public setAutoSyncEnabled(enabled: boolean) {
+    this.autoSyncEnabled = enabled;
   }
 
   public start() {
@@ -36,20 +41,20 @@ export class SyncService {
 
   private isSyncing: boolean = false;
 
-  public async sync() {
-    Logger.info(`CodeStreak: sync() called. isSyncing=${this.isSyncing}`);
+  public async sync(isManual: boolean = false) {
+    Logger.info(`CodeStreak: sync() called. isSyncing=${this.isSyncing}, isManual=${isManual}`);
     if (this.isSyncing) return;
     Logger.info('CodeStreak: sync() starting.');
     this.isSyncing = true;
     try {
-      await this.doSync();
+      await this.doSync(isManual);
     } finally {
       this.isSyncing = false;
       Logger.info('CodeStreak: sync() completed. isSyncing reset to false.');
     }
   }
 
-  private async doSync() {
+  private async doSync(isManual: boolean) {
     Logger.info('CodeStreak: doSync() starting, requesting token...');
     const token = await this.authService.getToken();
     Logger.info(`CodeStreak: doSync() token retrieval complete. Token present: ${!!token}`);
@@ -69,6 +74,11 @@ export class SyncService {
       } catch (e: any) {
         Logger.info(`CodeStreak: Failed to fetch preferences during sync: ${e.message}`);
       }
+    }
+
+    if (!this.autoSyncEnabled && !isManual) {
+      Logger.info('CodeStreak: autoSync is disabled and this is not a manual sync. Skipping queue processing.');
+      return;
     }
 
     const pending = this.storage.get<any[]>('codestreak_pending_sessions') || [];
