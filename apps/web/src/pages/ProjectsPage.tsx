@@ -22,7 +22,7 @@ export function ProjectsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await getProjects({ source, search, startDate, endDate });
+      const res = await getProjects({ source, startDate, endDate });
       if (res.success) {
         setData(res.data);
       } else {
@@ -44,7 +44,7 @@ export function ProjectsPage() {
       fetchProjects();
     }, 300);
     return () => clearTimeout(delayDebounceFn);
-  }, [source, search, startDate, endDate]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [source, startDate, endDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
@@ -56,9 +56,19 @@ export function ProjectsPage() {
     return <Folder size={14} className="mr-1" />;
   };
 
+  const filteredProjects = data?.projects.filter(p => {
+    if (!search.trim()) return true;
+    const query = search.toLowerCase();
+    return (
+      p.projectName.toLowerCase().includes(query) ||
+      (p.githubUrl && p.githubUrl.toLowerCase().includes(query)) ||
+      (p.languages && p.languages.some(lang => lang.toLowerCase().includes(query)))
+    );
+  }) || [];
+
   const calculateSummary = () => {
-    if (!data?.projects) return { totalProjects: 0, codingTime: 0, activities: 0, activeProjects: 0 };
-    return data.projects.reduce((acc, p) => ({
+    if (!filteredProjects.length) return { totalProjects: 0, codingTime: 0, activities: 0, activeProjects: 0 };
+    return filteredProjects.reduce((acc, p) => ({
       totalProjects: acc.totalProjects + 1,
       codingTime: acc.codingTime + p.codingTimeSeconds,
       activities: acc.activities + p.activityCount,
@@ -171,9 +181,9 @@ export function ProjectsPage() {
             <p>Loading projects intelligence...</p>
           </div>
         </div>
-      ) : data?.projects.length ? (
+      ) : filteredProjects.length ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {data.projects.map((project, idx) => (
+          {filteredProjects.map((project, idx) => (
             <div key={idx} className="bg-surface border border-border rounded-xl p-5 shadow-sm hover:shadow-md hover:border-primary/30 transition-all group flex flex-col">
               <div className="flex flex-col mb-4">
                 <h3 className="font-semibold text-lg text-text mb-2 truncate" title={project.projectName}>
