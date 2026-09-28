@@ -3,8 +3,15 @@ import app from '../src/app';
 import mongoose from 'mongoose';
 import { User } from '../src/models/User';
 import { Subscription } from '../src/models/Subscription';
+import { Payment } from '../src/models/Payment';
 import { EntitlementService } from '../src/services/entitlementService';
+import { getRazorpayClient } from '../src/services/razorpayService';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import crypto from 'crypto';
+
+jest.mock('../src/services/razorpayService', () => ({
+  getRazorpayClient: jest.fn(),
+}));
 
 let mongoServer: MongoMemoryServer;
 let authToken = '';
@@ -173,5 +180,365 @@ describe('EntitlementService', () => {
     expect(limit).toBe(8);
     const hasCustomInt = await EntitlementService.canUseFeature(userId, 'customIntegrations');
     expect(hasCustomInt).toBe(true);
+  });
+});
+
+describe('Razorpay Subscriptions (Test Mode)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (getRazorpayClient as jest.Mock).mockReturnValue({
+      customers: {
+        create: jest.fn().mockResolvedValue({ id: 'cust_test123' }),
+      },
+      subscriptions: {
+        create: jest.fn().mockResolvedValue({ id: 'sub_test123', status: 'created' }),
+      }
+    });
+  });
+
+  it('Unauthenticated Razorpay customer creation rejected', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    const res = await request(app).post('/api/subscription/razorpay/customer');
+    expect(res.status).toBe(401);
+  });
+
+  it('Authenticated customer creation path', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    const res = await request(app)
+      .post('/api/subscription/razorpay/customer')
+      .set('Authorization', `Bearer ${authToken}`);
+    
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.customerId).toBe('cust_test123');
+    
+    const sub = await Subscription.findOne({ userId });
+    expect(sub?.providerCustomerId).toBe('cust_test123');
+  });
+
+  it('Duplicate customer is not created when customer ID already exists', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    // Create first
+    await request(app)
+      .post('/api/subscription/razorpay/customer')
+      .set('Authorization', `Bearer ${authToken}`);
+    
+    // Call again
+    const res = await request(app)
+      .post('/api/subscription/razorpay/customer')
+      .set('Authorization', `Bearer ${authToken}`);
+      
+    expect(res.status).toBe(200);
+    expect(res.body.data.customerId).toBe('cust_test123');
+    // Ensure getRazorpayClient was only used once to create customer
+    const rzpClient = getRazorpayClient();
+    expect(rzpClient.customers.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('Unauthenticated subscription creation rejected', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    const res = await request(app)
+      .post('/api/subscription/razorpay/create')
+      .send({ plan: 'PRO' });
+    expect(res.status).toBe(401);
+  });
+
+  it('Invalid plan rejected', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    const res = await request(app)
+      .post('/api/subscription/razorpay/create')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ plan: 'INVALID_PLAN' });
+    expect(res.status).toBe(400);
+  });
+
+  it('FREE plan rejected', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    const res = await request(app)
+      .post('/api/subscription/razorpay/create')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ plan: 'FREE' });
+    expect(res.status).toBe(400);
+  });
+
+  it('Missing Razorpay plan configuration rejected', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    process.env.RAZORPAY_PRO_PLAN_ID = ''; // Ensure it is empty for test
+    // We need to re-import or redefine config logic but since it's hardcoded in PLANS, we can't change PLANS easily.
+    // Assuming PLANS is evaluated at import. We can mock PLANS if we want, or test a different scenario.
+    // The requirement says: missing razorpay plan configuration rejected.
+    // So let's test if the PLAN object doesn't have it.
+    // In plans.ts, DEVELOPER uses process.env.RAZORPAY_DEVELOPER_PLAN_ID which is undefined in test.
+    
+    const res = await request(app)
+      .post('/api/subscription/razorpay/create')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ plan: 'DEVELOPER' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toContain('currently unavailable');
+  });
+
+  it('Frontend cannot provide arbitrary Razorpay plan ID or amount', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    // We mock the plans configuration temporarily for PRO
+    const { PLANS } = require('../src/config/plans');
+    PLANS['PRO'].razorpayPlanId = 'plan_test_pro';
+
+    const res = await request(app)
+      .post('/api/subscription/razorpay/create')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ plan: 'PRO', razorpayPlanId: 'plan_hacker', amount: 100 });
+      
+    expect(res.status).toBe(200);
+    const rzpClient = getRazorpayClient();
+    expect(rzpClient.subscriptions.create).toHaveBeenCalledWith(expect.objectContaining({
+      plan_id: 'plan_test_pro' // It must use the server side plan id
+    }));
+    // Cannot assert amount isn't passed because we don't pass amount at all to create()
+  });
+
+  it('Subscription creation stores provider metadata and is NOT marked ACTIVE merely from creation', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    const { PLANS } = require('../src/config/plans');
+    PLANS['BUILDER'].razorpayPlanId = 'plan_test_builder';
+
+    const res = await request(app)
+      .post('/api/subscription/razorpay/create')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ plan: 'BUILDER' });
+      
+    expect(res.status).toBe(200);
+    expect(res.body.data.subscriptionId).toBe('sub_test123');
+    
+    const sub = await Subscription.findOne({ userId });
+    expect(sub?.provider).toBe('RAZORPAY');
+    expect(sub?.providerSubscriptionId).toBe('sub_test123');
+    expect(sub?.plan).toBe('BUILDER');
+    expect(sub?.status).toBe('TRIALING'); // Should not be ACTIVE
+  });
+});
+
+describe('Razorpay Webhook (Test Mode)', () => {
+  beforeEach(async () => {
+    jest.clearAllMocks();
+  });
+
+  const createSignature = (secret: string, body: any) => {
+    return crypto.createHmac('sha256', secret).update(JSON.stringify(body)).digest('hex');
+  };
+
+  it('valid webhook signature accepted and subscription.activated activates CodeStreak subscription', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_secret';
+
+    const sub = await Subscription.create({
+      userId: new mongoose.Types.ObjectId(),
+      plan: 'DEVELOPER',
+      status: 'TRIALING',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_hook123',
+    });
+
+    const eventBody = {
+      event: 'subscription.activated',
+      payload: {
+        subscription: {
+          entity: {
+            id: 'sub_hook123',
+            current_start: 1600000000,
+            current_end: 1602592000,
+          }
+        }
+      }
+    };
+
+    const signature = createSignature('test_secret', eventBody);
+
+    const res = await request(app)
+      .post('/api/subscription/razorpay/webhook')
+      .set('x-razorpay-signature', signature)
+      .send(eventBody);
+
+    expect(res.status).toBe(200);
+    
+    const updatedSub = await Subscription.findById(sub._id);
+    expect(updatedSub?.status).toBe('ACTIVE');
+    expect(updatedSub?.currentPeriodStart?.getTime()).toBe(1600000000000);
+  });
+
+  it('invalid webhook signature rejected', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_secret';
+
+    const eventBody = {
+      event: 'subscription.activated',
+    };
+
+    const res = await request(app)
+      .post('/api/subscription/razorpay/webhook')
+      .set('x-razorpay-signature', 'invalid_signature')
+      .send(eventBody);
+
+    expect(res.status).toBe(400);
+  });
+
+  it('webhook does not require JWT authentication', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_secret';
+    
+    const eventBody = { event: 'unknown.event' };
+    const signature = createSignature('test_secret', eventBody);
+    
+    // No Authorization header!
+    const res = await request(app)
+      .post('/api/subscription/razorpay/webhook')
+      .set('x-razorpay-signature', signature)
+      .send(eventBody);
+      
+    expect(res.status).toBe(200);
+  });
+
+  it('subscription.charged records payment and is idempotent', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_secret';
+
+    const userId = new mongoose.Types.ObjectId();
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_charged123',
+    });
+
+    const eventBody = {
+      event: 'subscription.charged',
+      payload: {
+        subscription: {
+          entity: { id: 'sub_charged123' }
+        },
+        payment: {
+          entity: {
+            id: 'pay_123',
+            amount: 9900,
+            currency: 'INR',
+            created_at: 1600000000,
+          }
+        }
+      }
+    };
+
+    const signature = createSignature('test_secret', eventBody);
+
+    // Call webhook once
+    await request(app)
+      .post('/api/subscription/razorpay/webhook')
+      .set('x-razorpay-signature', signature)
+      .send(eventBody);
+      
+    let payments = await Payment.find({ providerPaymentId: 'pay_123' });
+    expect(payments.length).toBe(1);
+    expect(payments[0].amount).toBe(99);
+
+    // Call webhook again (idempotent)
+    await request(app)
+      .post('/api/subscription/razorpay/webhook')
+      .set('x-razorpay-signature', signature)
+      .send(eventBody);
+      
+    payments = await Payment.find({ providerPaymentId: 'pay_123' });
+    expect(payments.length).toBe(1); // Still 1
+  });
+
+  it('payment.failed records failed payment and does not activate subscription', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_secret';
+
+    const userId = new mongoose.Types.ObjectId();
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'TRIALING',
+      provider: 'RAZORPAY',
+      providerCustomerId: 'cust_fail123',
+    });
+
+    const eventBody = {
+      event: 'payment.failed',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_fail_123',
+            amount: 9900,
+            currency: 'INR',
+            customer_id: 'cust_fail123',
+          }
+        }
+      }
+    };
+
+    const signature = createSignature('test_secret', eventBody);
+
+    await request(app)
+      .post('/api/subscription/razorpay/webhook')
+      .set('x-razorpay-signature', signature)
+      .send(eventBody);
+      
+    const payment = await Payment.findOne({ providerPaymentId: 'pay_fail_123' });
+    expect(payment?.status).toBe('FAILED');
+    
+    const updatedSub = await Subscription.findById(sub._id);
+    expect(updatedSub?.status).toBe('TRIALING'); // did not change to ACTIVE
+  });
+
+  it('subscription.cancelled updates subscription', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_secret';
+
+    const sub = await Subscription.create({
+      userId: new mongoose.Types.ObjectId(),
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_canc123',
+    });
+
+    const eventBody = {
+      event: 'subscription.cancelled',
+      payload: {
+        subscription: {
+          entity: { id: 'sub_canc123' }
+        }
+      }
+    };
+
+    const signature = createSignature('test_secret', eventBody);
+
+    await request(app)
+      .post('/api/subscription/razorpay/webhook')
+      .set('x-razorpay-signature', signature)
+      .send(eventBody);
+      
+    const updatedSub = await Subscription.findById(sub._id);
+    expect(updatedSub?.status).toBe('CANCELLED');
+  });
+
+  it('unknown verified event does not crash', async () => {
+    if (mongoose.connection.readyState === 0) return;
+    process.env.RAZORPAY_WEBHOOK_SECRET = 'test_secret';
+
+    const eventBody = {
+      event: 'random.new.event.from.razorpay',
+      payload: {}
+    };
+
+    const signature = createSignature('test_secret', eventBody);
+
+    const res = await request(app)
+      .post('/api/subscription/razorpay/webhook')
+      .set('x-razorpay-signature', signature)
+      .send(eventBody);
+      
+    expect(res.status).toBe(200);
   });
 });

@@ -19,6 +19,7 @@ export interface PlanConfig {
   sourceLimit: number;
   historyDays: number | null; // null means unlimited
   features: PlanFeatures;
+  razorpayPlanId?: string | null;
 }
 
 export const PLANS: Record<PlanId, PlanConfig> = {
@@ -39,6 +40,7 @@ export const PLANS: Record<PlanId, PlanConfig> = {
       apiWebhooks: false,
       prioritySync: false,
     },
+    razorpayPlanId: null,
   },
   DEVELOPER: {
     id: 'DEVELOPER',
@@ -57,6 +59,7 @@ export const PLANS: Record<PlanId, PlanConfig> = {
       apiWebhooks: false,
       prioritySync: false,
     },
+    razorpayPlanId: process.env.RAZORPAY_DEVELOPER_PLAN_ID,
   },
   PRO: {
     id: 'PRO',
@@ -75,6 +78,7 @@ export const PLANS: Record<PlanId, PlanConfig> = {
       apiWebhooks: false,
       prioritySync: false,
     },
+    razorpayPlanId: process.env.RAZORPAY_PRO_PLAN_ID,
   },
   BUILDER: {
     id: 'BUILDER',
@@ -93,5 +97,6 @@ export const PLANS: Record<PlanId, PlanConfig> = {
       apiWebhooks: true,
       prioritySync: true,
     },
+    razorpayPlanId: process.env.RAZORPAY_BUILDER_PLAN_ID,
   },
 };

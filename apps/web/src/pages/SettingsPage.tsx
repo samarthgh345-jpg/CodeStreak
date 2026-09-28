@@ -3,7 +3,8 @@ import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { User, Shield, Monitor, MonitorPlay, Save, CreditCard, Check } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
-import { linkGoogleAccount, updatePreferences, changePassword, updateProfile, getSubscription, getSubscriptionPlans } from '../lib/api';
+import { useRazorpay } from 'react-razorpay';
+import { linkGoogleAccount, updatePreferences, changePassword, updateProfile, getSubscription, getSubscriptionPlans, createRazorpaySubscription } from '../lib/api';
 import type { Subscription, PlanConfig } from '../types/subscription';
 
 export function SettingsPage() {
@@ -35,6 +36,9 @@ export function SettingsPage() {
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [plans, setPlans] = useState<PlanConfig[]>([]);
   const [loadingBilling, setLoadingBilling] = useState(false);
+  const [checkoutLoadingId, setCheckoutLoadingId] = useState<string | null>(null);
+  const [billingMessage, setBillingMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+  const { Razorpay } = useRazorpay();
 
   const hasChanges = strictStreakMode !== (user?.preferences?.strictStreakMode ?? false) ||
                      idleTimeoutMinutes !== (user?.preferences?.idleTimeoutMinutes ?? 5) ||
@@ -66,18 +70,71 @@ export function SettingsPage() {
 
   useEffect(() => {
     if (activeSection === 'billing') {
-      setLoadingBilling(true);
-      Promise.all([getSubscription(), getSubscriptionPlans()])
-        .then(([subRes, plansRes]) => {
-          if (subRes.success) setSubscription(subRes.data.subscription);
-          if (plansRes.success) {
-            const order: any = { FREE: 1, DEVELOPER: 2, PRO: 3, BUILDER: 4 };
-            setPlans(plansRes.data.plans.sort((a: any, b: any) => order[a.id] - order[b.id]));
-          }
-        })
-        .finally(() => setLoadingBilling(false));
+      refreshSubscription();
     }
   }, [activeSection]);
+
+  const refreshSubscription = () => {
+    setLoadingBilling(true);
+    Promise.all([getSubscription(), getSubscriptionPlans()])
+      .then(([subRes, plansRes]) => {
+        if (subRes.success) setSubscription(subRes.data.subscription);
+        if (plansRes.success) {
+          const order: any = { FREE: 1, DEVELOPER: 2, PRO: 3, BUILDER: 4 };
+          setPlans(plansRes.data.plans.sort((a: any, b: any) => order[a.id] - order[b.id]));
+        }
+      })
+      .finally(() => setLoadingBilling(false));
+  };
+
+  const handleSubscribe = async (planId: string) => {
+    if (!Razorpay) {
+      setBillingMessage({ type: 'error', text: 'Payment system not loaded. Please try again later.' });
+      return;
+    }
+
+    setCheckoutLoadingId(planId);
+    setBillingMessage(null);
+
+    try {
+      const res = await createRazorpaySubscription(planId);
+      if (!res.success || !res.data?.subscriptionId) {
+        throw new Error(res.error?.message || 'Failed to initialize checkout.');
+      }
+
+      const options: any = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        subscription_id: res.data.subscriptionId,
+        name: 'CodeStreak',
+        description: `CodeStreak ${planId} Subscription`,
+        prefill: {
+          email: user?.email || '',
+          name: user?.displayName || '',
+        },
+        theme: {
+          color: '#6366f1',
+        },
+        handler: function () {
+          setBillingMessage({ type: 'success', text: 'Payment submitted. Your subscription will be activated after payment verification.' });
+          refreshSubscription();
+        },
+        modal: {
+          ondismiss: function () {
+            setCheckoutLoadingId(null);
+          },
+        },
+      };
+
+      const rzp = new Razorpay(options);
+      rzp.on('payment.failed', function () {
+        setBillingMessage({ type: 'error', text: 'Payment failed. Please try again.' });
+      });
+      rzp.open();
+    } catch (err: any) {
+      setBillingMessage({ type: 'error', text: err.data?.error?.message || err.message || 'Network error. Please try again.' });
+      setCheckoutLoadingId(null);
+    }
+  };
 
   const handleGoogleSuccess = async (credentialResponse: any) => {
     if (!credentialResponse.credential) return;
@@ -527,6 +584,11 @@ export function SettingsPage() {
 
                   <div>
                     <h4 className="font-medium text-text text-sm mb-4">Available Plans</h4>
+                    {billingMessage && (
+                      <div className={`mb-4 p-3 rounded-lg text-sm border ${billingMessage.type === 'success' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}>
+                        {billingMessage.text}
+                      </div>
+                    )}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                       {plans.map((p) => {
                         const isCurrent = subscription?.plan.id === p.id;
@@ -552,16 +614,17 @@ export function SettingsPage() {
                               {p.features.apiWebhooks && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> API & Webhooks</p>}
                             </div>
                             <button
-                              disabled={isCurrent || p.id === 'FREE'}
+                              disabled={isCurrent || p.id === 'FREE' || checkoutLoadingId !== null}
+                              onClick={() => handleSubscribe(p.id)}
                               className={`w-full py-2 rounded-lg text-sm font-medium transition-colors ${
                                 isCurrent
                                   ? 'bg-surface border border-border text-textMuted cursor-default'
                                   : p.id === 'FREE'
                                   ? 'bg-surface border border-border text-textMuted cursor-default'
                                   : 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20'
-                              }`}
+                              } ${(checkoutLoadingId && checkoutLoadingId !== p.id) ? 'opacity-50' : ''}`}
                             >
-                              {isCurrent ? 'Current Plan' : (p.id === 'FREE' ? 'Default' : 'Coming Soon')}
+                              {checkoutLoadingId === p.id ? 'Loading...' : isCurrent ? 'Current Plan' : (p.id === 'FREE' ? 'Default' : 'Subscribe')}
                             </button>
                           </div>
                         );

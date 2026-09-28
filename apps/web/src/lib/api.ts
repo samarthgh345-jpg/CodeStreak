@@ -131,3 +131,10 @@ export async function getSubscription() {
 export async function getSubscriptionPlans() {
   return apiFetch('/api/subscription/plans');
 }
+
+export async function createRazorpaySubscription(plan: string) {
+  return apiFetch('/api/subscription/razorpay/create', {
+    method: 'POST',
+    body: JSON.stringify({ plan }),
+  });
+}

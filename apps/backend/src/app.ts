@@ -29,7 +29,12 @@ if (process.env.NODE_ENV === 'production' && !allowedOrigin) {
 }
 allowedOrigin = allowedOrigin || '*';
 app.use(cors({ origin: allowedOrigin }));
-app.use(express.json({ limit: '100kb' })); // Added 100kb limit to JSON parsing for DoS protection
+app.use(express.json({ 
+  limit: '100kb',
+  verify: (req, res, buf) => {
+    (req as any).rawBody = buf;
+  }
+})); // Added 100kb limit to JSON parsing for DoS protection and rawBody for webhooks
 
 // Routes
 app.use('/api', healthRoutes);
