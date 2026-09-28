@@ -42,3 +42,22 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
+
+// ─── Google Login ─────────────────────────────────────────────────────────────
+
+export const googleLoginSchema = z.object({
+  credential: z.string({ required_error: 'Google credential is required' }),
+});
+
+export type GoogleLoginInput = z.infer<typeof googleLoginSchema>;
+
+// ─── Preferences ─────────────────────────────────────────────────────────────
+
+export const preferencesSchema = z.object({
+  strictStreakMode: z.boolean().optional(),
+  idleTimeoutMinutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
+  enableTracking: z.boolean().optional(),
+  autoSync: z.boolean().optional(),
+}).strict('Unknown preference field provided');
+
+export type PreferencesInput = z.infer<typeof preferencesSchema>;

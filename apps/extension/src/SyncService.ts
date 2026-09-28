@@ -11,11 +11,13 @@ export class SyncService {
   private backendUrl: string;
   private authService: AuthService;
   private intervalId: NodeJS.Timeout | null = null;
+  private onPreferencesFetched?: (prefs: any) => void;
 
-  constructor(storage: StorageService, backendUrl: string, authService: AuthService) {
+  constructor(storage: StorageService, backendUrl: string, authService: AuthService, onPreferencesFetched?: (prefs: any) => void) {
     this.storage = storage;
     this.backendUrl = backendUrl;
     this.authService = authService;
+    this.onPreferencesFetched = onPreferencesFetched;
   }
 
   public start() {
@@ -35,24 +37,42 @@ export class SyncService {
   private isSyncing: boolean = false;
 
   public async sync() {
+    Logger.info(`CodeStreak: sync() called. isSyncing=${this.isSyncing}`);
     if (this.isSyncing) return;
+    Logger.info('CodeStreak: sync() starting.');
     this.isSyncing = true;
     try {
       await this.doSync();
     } finally {
       this.isSyncing = false;
+      Logger.info('CodeStreak: sync() completed. isSyncing reset to false.');
     }
   }
 
   private async doSync() {
+    Logger.info('CodeStreak: doSync() starting, requesting token...');
     const token = await this.authService.getToken();
+    Logger.info(`CodeStreak: doSync() token retrieval complete. Token present: ${!!token}`);
+
     if (!token) {
         // No token, skip sync
         Logger.info('CodeStreak: Sync paused (Authentication required).');
         return;
     }
 
+    if (this.onPreferencesFetched) {
+      try {
+        const prefs = await this.authService.fetchPreferences();
+        if (prefs) {
+          this.onPreferencesFetched(prefs);
+        }
+      } catch (e: any) {
+        Logger.info(`CodeStreak: Failed to fetch preferences during sync: ${e.message}`);
+      }
+    }
+
     const pending = this.storage.get<any[]>('codestreak_pending_sessions') || [];
+    Logger.info(`CodeStreak: pending queue count after reading globalState: ${pending.length}`);
     if (pending.length === 0) return;
 
     let successCount = 0;
@@ -67,7 +87,7 @@ export class SyncService {
       const maxAttempts = 4; // Initial + 3 retries
       let success = false;
       let is401 = false;
-      
+
       while (attempts < maxAttempts && !success && !is401) {
         if (attempts > 0) {
            const delayMs = Math.pow(2, attempts - 1) * 1000;
@@ -75,6 +95,7 @@ export class SyncService {
         }
         attempts++;
         try {
+          Logger.info(`CodeStreak: About to post session ${session.sessionId}, attempt ${attempts}`);
           await this.postSession(session, token);
           success = true;
         } catch (error: any) {
@@ -98,6 +119,7 @@ export class SyncService {
          newPending.shift();
          successCount++;
          this.storage.update('codestreak_pending_sessions', newPending);
+         Logger.info(`CodeStreak: Session ${session.sessionId} successfully removed from the queue.`);
       } else {
          if (is401) {
              vscode.window.showWarningMessage('CodeStreak: Authentication expired. Please login again.');
@@ -106,7 +128,7 @@ export class SyncService {
          break;
       }
     }
-    
+
     if (successCount > 0) {
       Logger.info(`CodeStreak: Synced ${successCount} sessions successfully.`);
     }
@@ -115,10 +137,11 @@ export class SyncService {
   private postSession(session: any, token: string): Promise<void> {
     return new Promise((resolve, reject) => {
       const url = new URL(`${this.backendUrl}/api/sessions`);
+      Logger.info(`CodeStreak: Request URL: ${url.toString()}`);
       const reqModule = url.protocol === 'https:' ? https : http;
-      
+
       const payload = JSON.stringify(session);
-      
+
       const options = {
         hostname: url.hostname,
         port: url.port,
@@ -132,6 +155,7 @@ export class SyncService {
       };
 
       const req = reqModule.request(options, (res) => {
+        Logger.info(`CodeStreak: HTTP Response status: ${res.statusCode}`);
         if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
           resolve();
         } else {

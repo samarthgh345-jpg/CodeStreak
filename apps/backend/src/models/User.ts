@@ -13,8 +13,16 @@ export interface IUser extends Document {
    * `select: false` means this field is excluded from query results
    * unless explicitly requested with `.select('+password')`.
    */
-  password: string;
+  password?: string;
   displayName?: string;
+  googleId?: string;
+  authProvider: 'local' | 'google' | 'both';
+  preferences: {
+    strictStreakMode: boolean;
+    idleTimeoutMinutes: 5 | 10 | 15;
+    enableTracking: boolean;
+    autoSync: boolean;
+  };
   createdAt: Date;
   updatedAt: Date;
 
@@ -41,7 +49,12 @@ const userSchema = new Schema<IUser>(
 
     password: {
       type: String,
-      required: [true, 'Password is required'],
+      required: [
+        function (this: any) {
+          return this.authProvider === 'local' || this.authProvider === 'both';
+        },
+        'Password is required for local accounts',
+      ],
       minlength: [8, 'Password must be at least 8 characters'],
       // Excluded from all query results by default.
       // Use .select('+password') when the hash is needed (e.g. login).
@@ -52,6 +65,25 @@ const userSchema = new Schema<IUser>(
       type: String,
       trim: true,
       maxlength: [DISPLAY_NAME_MAX_LENGTH, `Display name must be ${DISPLAY_NAME_MAX_LENGTH} characters or fewer`],
+    },
+
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+
+    authProvider: {
+      type: String,
+      enum: ['local', 'google', 'both'],
+      default: 'local',
+    },
+
+    preferences: {
+      strictStreakMode: { type: Boolean, default: false },
+      idleTimeoutMinutes: { type: Number, enum: [5, 10, 15], default: 5 },
+      enableTracking: { type: Boolean, default: true },
+      autoSync: { type: Boolean, default: true },
     },
   },
   {
@@ -84,7 +116,7 @@ const userSchema = new Schema<IUser>(
  */
 userSchema.pre('save', async function (next) {
   // `this` refers to the User document being saved.
-  if (!this.isModified('password')) {
+  if (!this.isModified('password') || !this.password) {
     return next();
   }
 
@@ -108,7 +140,7 @@ userSchema.pre('save', async function (next) {
 userSchema.methods.comparePassword = async function (
   candidate: string
 ): Promise<boolean> {
-  // `this.password` is the stored bcrypt hash.
+  if (!this.password) return false;
   return bcrypt.compare(candidate, this.password);
 };
 

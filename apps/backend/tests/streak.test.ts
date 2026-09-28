@@ -10,6 +10,14 @@ jest.mock('../src/models/Session', () => ({
   },
 }));
 
+jest.mock('../src/models/User', () => ({
+  User: {
+    findById: jest.fn().mockResolvedValue({
+      preferences: { strictStreakMode: false }
+    }),
+  },
+}));
+
 import { Session } from '../src/models/Session';
 
 describe('Streak Engine Unit Tests', () => {

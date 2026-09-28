@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { apiFetch } from '../lib/api';
+import { apiFetch, googleLogin as apiGoogleLogin } from '../lib/api';
+import { GoogleLogin } from '@react-oauth/google';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -40,6 +41,29 @@ export function LoginPage() {
     }
   };
 
+  const handleGoogleSuccess = async (credentialResponse: any) => {
+    if (!credentialResponse.credential) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiGoogleLogin(credentialResponse.credential);
+      if (res.success && res.data?.token) {
+        login(res.data.token, res.data.user);
+        navigate('/dashboard');
+      } else {
+        setError(res.error?.message || 'Google Login failed');
+      }
+    } catch (err: any) {
+      if (err.data && err.data.error) {
+        setError(err.data.error.message || 'Google Login failed');
+      } else {
+        setError('Network error or backend is unavailable');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md bg-surface p-8 rounded-lg shadow-sm border border-border">
@@ -54,6 +78,23 @@ export function LoginPage() {
             {error}
           </div>
         )}
+
+        <div className="mb-6 flex justify-center">
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => setError('Google sign in failed')}
+            useOneTap
+          />
+        </div>
+
+        <div className="relative mb-6">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-border"></div>
+          </div>
+          <div className="relative flex justify-center text-sm">
+            <span className="px-2 bg-surface text-textMuted">Or continue with email</span>
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

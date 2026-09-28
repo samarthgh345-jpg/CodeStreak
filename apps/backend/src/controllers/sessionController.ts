@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { Session } from '../models/Session';
+import { User } from '../models/User';
 import { createSessionSchema } from '../validators/sessionValidator';
 import { ZodError } from 'zod';
 import mongoose from 'mongoose';
@@ -116,12 +117,12 @@ export async function getStats(req: Request, res: Response, next: NextFunction) 
     // 1. Total sessions & Total coding time
     const totalsAggregation = await Session.aggregate([
       { $match: { userId: userObjectId } },
-      { 
-        $group: { 
-          _id: null, 
-          totalSessions: { $sum: 1 }, 
-          totalDurationSeconds: { $sum: '$durationSeconds' } 
-        } 
+      {
+        $group: {
+          _id: null,
+          totalSessions: { $sum: 1 },
+          totalDurationSeconds: { $sum: '$durationSeconds' }
+        }
       }
     ]);
 
@@ -131,11 +132,11 @@ export async function getStats(req: Request, res: Response, next: NextFunction) 
     // 2. Time by project
     const timeByProjectAggregation = await Session.aggregate([
       { $match: { userId: userObjectId } },
-      { 
-        $group: { 
-          _id: { $ifNull: ['$projectName', 'Unknown'] }, 
-          durationSeconds: { $sum: '$durationSeconds' } 
-        } 
+      {
+        $group: {
+          _id: { $ifNull: ['$projectName', 'Unknown'] },
+          durationSeconds: { $sum: '$durationSeconds' }
+        }
       },
       { $sort: { durationSeconds: -1 } }
     ]);
@@ -148,11 +149,11 @@ export async function getStats(req: Request, res: Response, next: NextFunction) 
     // 3. Time by language
     const timeByLanguageAggregation = await Session.aggregate([
       { $match: { userId: userObjectId } },
-      { 
-        $group: { 
-          _id: { $ifNull: ['$language', 'Unknown'] }, 
-          durationSeconds: { $sum: '$durationSeconds' } 
-        } 
+      {
+        $group: {
+          _id: { $ifNull: ['$language', 'Unknown'] },
+          durationSeconds: { $sum: '$durationSeconds' }
+        }
       },
       { $sort: { durationSeconds: -1 } }
     ]);
@@ -203,16 +204,34 @@ export async function getStreak(req: Request, res: Response, next: NextFunction)
     }
 
     const userObjectId = new mongoose.Types.ObjectId(userId);
+    const user = await User.findById(userId);
+    const strictMode = user?.preferences?.strictStreakMode ?? false;
 
-    const datesAggregation = await Session.aggregate([
-      { $match: { userId: userObjectId } },
-      {
+    const pipeline: any[] = [
+      { $match: { userId: userObjectId } }
+    ];
+
+    if (strictMode) {
+      pipeline.push({
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$startTime' } },
+          totalDuration: { $sum: '$durationSeconds' }
+        }
+      });
+      pipeline.push({
+        $match: { totalDuration: { $gte: 1800 } }
+      });
+    } else {
+      pipeline.push({
         $group: {
           _id: { $dateToString: { format: '%Y-%m-%d', date: '$startTime' } }
         }
-      },
-      { $sort: { _id: 1 } }
-    ]);
+      });
+    }
+
+    pipeline.push({ $sort: { _id: 1 } });
+
+    const datesAggregation = await Session.aggregate(pipeline);
 
     const rawDates = datesAggregation.map(item => item._id as string);
     // Explicitly guarantee unique dates even if aggregation returns duplicates
@@ -257,13 +276,13 @@ export async function getStreak(req: Request, res: Response, next: NextFunction)
     let currentStreak = 0;
     const now = new Date();
     const todayStr = now.toISOString().split('T')[0];
-    
+
     const yesterday = new Date(now);
     yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     const yesterdayStr = yesterday.toISOString().split('T')[0];
 
     const lastDateStr = dates[dates.length - 1];
-    
+
     if (lastDateStr === todayStr || lastDateStr === yesterdayStr) {
       currentStreak = 1;
       let prevD = new Date(lastDateStr);

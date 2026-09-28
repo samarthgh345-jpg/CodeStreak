@@ -1,8 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { User } from '../models/User';
-import { registerSchema, loginSchema } from '../validators/authValidator';
+import { registerSchema, loginSchema, googleLoginSchema, preferencesSchema } from '../validators/authValidator';
 import { signToken } from '../utils/jwt';
+import { OAuth2Client } from 'google-auth-library';
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 // ─── Register ─────────────────────────────────────────────────────────────────
 
@@ -134,6 +137,14 @@ export async function login(req: Request, res: Response, next: NextFunction) {
           id: user._id,
           email: user.email,
           displayName: user.displayName ?? null,
+          authProvider: user.authProvider,
+          googleId: user.googleId ?? null,
+          preferences: user.preferences || {
+            strictStreakMode: false,
+            idleTimeoutMinutes: 5,
+            enableTracking: true,
+            autoSync: true,
+          },
         },
       },
     });
@@ -195,12 +206,346 @@ export async function me(req: Request, res: Response, next: NextFunction) {
           id: user._id,
           email: user.email,
           displayName: user.displayName ?? null,
+          authProvider: user.authProvider,
+          googleId: user.googleId ?? null,
+          preferences: user.preferences || {
+            strictStreakMode: false,
+            idleTimeoutMinutes: 5,
+            enableTracking: true,
+            autoSync: true,
+          },
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
         },
       },
     });
   } catch (error) {
+    return next(error);
+  }
+}
+
+// ─── Google Login ─────────────────────────────────────────────────────────────
+
+export async function googleLogin(req: Request, res: Response, next: NextFunction) {
+  try {
+    const validated = googleLoginSchema.parse(req.body);
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken: validated.credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email || !payload.email_verified || !payload.sub) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Invalid or unverified Google token' },
+      });
+    }
+
+    const { email, name, sub: googleId } = payload;
+    const normalizedEmail = email.toLowerCase().trim();
+
+    let user = await User.findOne({ googleId });
+
+    if (!user) {
+      user = await User.findOne({ email: normalizedEmail });
+
+      if (user) {
+        if (user.authProvider === 'local') {
+          return res.status(409).json({
+            success: false,
+            error: {
+              message: 'An account with this email already exists. Please sign in with your password first, then use account linking.',
+            },
+          });
+        }
+
+        user.googleId = googleId;
+        user.authProvider = 'both';
+        await user.save();
+      } else {
+        user = await User.create({
+          email: normalizedEmail,
+          displayName: name || 'Google User',
+          googleId,
+          authProvider: 'google',
+        });
+      }
+    }
+
+    const token = signToken({
+      userId: user._id.toString(),
+      email: user.email,
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        token,
+        user: {
+          id: user._id,
+          email: user.email,
+          displayName: user.displayName ?? null,
+          authProvider: user.authProvider,
+          googleId: user.googleId ?? null,
+          preferences: user.preferences || {
+            strictStreakMode: false,
+            idleTimeoutMinutes: 5,
+            enableTracking: true,
+            autoSync: true,
+          },
+        },
+      },
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'Validation error',
+          details: error.errors,
+        },
+      });
+    }
+
+    if (error instanceof Error && error.message.includes('Token used too late')) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Google token expired' },
+      });
+    }
+
+    if (error instanceof Error && (
+      error.message.includes('Wrong number of segments') ||
+      error.message.includes('Invalid token') ||
+      error.message.includes('audience') ||
+      error.message.includes('issuer') ||
+      error.message.includes('signature')
+    )) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Invalid Google token signature or claims' },
+      });
+    }
+
+    if (error && typeof (error as any).message === 'string' && (error as any).message.toLowerCase().includes('token')) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Invalid Google token' },
+      });
+    }
+
+    return next(error);
+  }
+}
+
+// ─── Google Account Linking ───────────────────────────────────────────────────
+
+export async function googleLink(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+    const validated = googleLoginSchema.parse(req.body);
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken: validated.credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email || !payload.email_verified || !payload.sub) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Invalid or unverified Google token' },
+      });
+    }
+
+    const { email, sub: googleId } = payload;
+    const normalizedEmail = email.toLowerCase().trim();
+
+    // 1. Check if google account is already linked to another user
+    const existingGoogleUser = await User.findOne({ googleId });
+    if (existingGoogleUser && existingGoogleUser._id.toString() !== userId) {
+      return res.status(409).json({
+        success: false,
+        error: { message: 'Google account is already linked to another CodeStreak account.' },
+      });
+    }
+
+    const currentUser = await User.findById(userId);
+    if (!currentUser) {
+      return res.status(404).json({
+        success: false,
+        error: { message: 'User not found' },
+      });
+    }
+
+    // 2. Check if already linked
+    if (currentUser.googleId === googleId) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          user: {
+            id: currentUser._id,
+            email: currentUser.email,
+            displayName: currentUser.displayName ?? null,
+            authProvider: currentUser.authProvider,
+            googleId: currentUser.googleId ?? null,
+            preferences: currentUser.preferences || {
+              strictStreakMode: false,
+              idleTimeoutMinutes: 5,
+              enableTracking: true,
+              autoSync: true,
+            },
+          },
+        },
+      });
+    }
+
+    // 3. Check if emails match
+    if (currentUser.email !== normalizedEmail) {
+      return res.status(409).json({
+        success: false,
+        error: { message: 'The Google account email does not match your CodeStreak account.' },
+      });
+    }
+
+    // 4. Update the user
+    currentUser.googleId = googleId;
+    currentUser.authProvider = currentUser.authProvider === 'local' ? 'both' : currentUser.authProvider;
+    await currentUser.save();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        user: {
+          id: currentUser._id,
+          email: currentUser.email,
+          displayName: currentUser.displayName ?? null,
+          authProvider: currentUser.authProvider,
+          googleId: currentUser.googleId ?? null,
+          preferences: currentUser.preferences || {
+            strictStreakMode: false,
+            idleTimeoutMinutes: 5,
+            enableTracking: true,
+            autoSync: true,
+          },
+        },
+      },
+    });
+
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'Validation error',
+          details: error.errors,
+        },
+      });
+    }
+
+    if (error instanceof Error && error.message.includes('Token used too late')) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Google token expired' },
+      });
+    }
+
+    if (error instanceof Error && (
+      error.message.includes('Wrong number of segments') ||
+      error.message.includes('Invalid token') ||
+      error.message.includes('audience') ||
+      error.message.includes('issuer') ||
+      error.message.includes('signature')
+    )) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Invalid Google token signature or claims' },
+      });
+    }
+
+    if (error && typeof (error as any).message === 'string' && (error as any).message.toLowerCase().includes('token')) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Invalid Google token' },
+      });
+    }
+
+    return next(error);
+  }
+}
+
+// ─── Preferences ─────────────────────────────────────────────────────────────
+
+export async function getPreferences(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+    const user = await User.findById(userId);
+
+    if (!user) {
+      return res.status(404).json({ success: false, error: { message: 'User not found' } });
+    }
+
+    const defaultPreferences = {
+      strictStreakMode: false,
+      idleTimeoutMinutes: 5,
+      enableTracking: true,
+      autoSync: true,
+    };
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        preferences: user.preferences || defaultPreferences,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updatePreferences(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+    const validated = preferencesSchema.parse(req.body);
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ success: false, error: { message: 'User not found' } });
+    }
+
+    const currentPreferences = user.preferences || {
+      strictStreakMode: false,
+      idleTimeoutMinutes: 5,
+      enableTracking: true,
+      autoSync: true,
+    };
+
+    const newPreferences = {
+      ...currentPreferences,
+      ...validated,
+    };
+
+    user.preferences = newPreferences;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        preferences: user.preferences,
+      },
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'Validation error',
+          details: error.errors,
+        },
+      });
+    }
     return next(error);
   }
 }

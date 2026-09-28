@@ -6,6 +6,14 @@ interface User {
   id: string;
   email: string;
   displayName: string | null;
+  authProvider?: 'local' | 'google' | 'both';
+  googleId?: string | null;
+  preferences?: {
+    strictStreakMode: boolean;
+    idleTimeoutMinutes: number;
+    enableTracking: boolean;
+    autoSync: boolean;
+  };
 }
 
 interface AuthContextType {
@@ -14,6 +22,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (token: string, user: User) => void;
   logout: () => void;
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -59,8 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
+  const handleUpdateUser = (newUser: User) => {
+    setUser(newUser);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login: handleLogin, logout: handleLogout }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login: handleLogin, logout: handleLogout, updateUser: handleUpdateUser }}>
       {children}
     </AuthContext.Provider>
   );

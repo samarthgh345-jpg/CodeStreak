@@ -1,9 +1,67 @@
+import { useState } from 'react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { User, Shield, Monitor, MonitorPlay, Save } from 'lucide-react';
+import { GoogleLogin } from '@react-oauth/google';
+import { linkGoogleAccount, updatePreferences } from '../lib/api';
 
 export function SettingsPage() {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkSuccess, setLinkSuccess] = useState<boolean>(false);
+
+  const [strictStreakMode, setStrictStreakMode] = useState(user?.preferences?.strictStreakMode ?? false);
+  const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState(user?.preferences?.idleTimeoutMinutes ?? 5);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+
+  const hasChanges = strictStreakMode !== (user?.preferences?.strictStreakMode ?? false) ||
+                     idleTimeoutMinutes !== (user?.preferences?.idleTimeoutMinutes ?? 5);
+
+  const isGoogleLinked = user?.authProvider === 'google' || user?.authProvider === 'both' || !!user?.googleId;
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    setSaveMessage(null);
+    try {
+      const res = await updatePreferences({ strictStreakMode, idleTimeoutMinutes });
+      if (res.success && res.data?.preferences) {
+        setSaveMessage({ type: 'success', text: 'Settings saved successfully.' });
+        if (user) {
+          updateUser({ ...user, preferences: res.data.preferences });
+        }
+      } else {
+        setSaveMessage({ type: 'error', text: res.error?.message || 'Failed to save settings.' });
+      }
+    } catch (err: any) {
+      setSaveMessage({ type: 'error', text: 'Network error. Please try again.' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse: any) => {
+    if (!credentialResponse.credential) return;
+    setLinkError(null);
+    setLinkSuccess(false);
+    try {
+      const res = await linkGoogleAccount(credentialResponse.credential);
+      if (res.success && res.data?.user) {
+        updateUser(res.data.user);
+        setLinkSuccess(true);
+      } else {
+        setLinkError(res.error?.message || 'Google account linking failed');
+      }
+    } catch (err: any) {
+      if (err.status === 401) {
+        setLinkError('Your session has expired. Please sign in again.');
+      } else if (err.data && err.data.error) {
+        setLinkError(err.data.error.message || 'Google account linking failed');
+      } else {
+        setLinkError('Network error or backend is unavailable');
+      }
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -19,14 +77,17 @@ export function SettingsPage() {
             <button className="flex items-center gap-3 px-3 py-2.5 bg-primary/10 text-primary font-medium rounded-lg text-sm transition-colors">
               <User size={16} /> Account
             </button>
-            <button className="flex items-center gap-3 px-3 py-2.5 text-textMuted hover:bg-surface hover:text-text rounded-lg text-sm transition-colors">
-              <Monitor size={16} /> Appearance
+            <button className="flex items-center justify-between px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
+              <div className="flex items-center gap-3"><Monitor size={16} /> Appearance</div>
+              <span className="text-[10px] uppercase bg-surface px-1.5 py-0.5 rounded">Soon</span>
             </button>
-            <button className="flex items-center gap-3 px-3 py-2.5 text-textMuted hover:bg-surface hover:text-text rounded-lg text-sm transition-colors">
-              <MonitorPlay size={16} /> Tracking
+            <button className="flex items-center justify-between px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
+              <div className="flex items-center gap-3"><MonitorPlay size={16} /> Tracking</div>
+              <span className="text-[10px] uppercase bg-surface px-1.5 py-0.5 rounded">Soon</span>
             </button>
-            <button className="flex items-center gap-3 px-3 py-2.5 text-textMuted hover:bg-surface hover:text-text rounded-lg text-sm transition-colors">
-              <Shield size={16} /> Security
+            <button className="flex items-center justify-between px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
+              <div className="flex items-center gap-3"><Shield size={16} /> Security</div>
+              <span className="text-[10px] uppercase bg-surface px-1.5 py-0.5 rounded">Soon</span>
             </button>
           </nav>
         </div>
@@ -41,23 +102,61 @@ export function SettingsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-textMuted mb-1">Display Name</label>
-                  <input 
-                    type="text" 
-                    value={user?.displayName || ''} 
+                  <input
+                    type="text"
+                    value={user?.displayName || ''}
                     readOnly
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none opacity-80 cursor-not-allowed"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-textMuted mb-1">Email Address</label>
-                  <input 
-                    type="email" 
-                    value={user?.email || ''} 
+                  <input
+                    type="email"
+                    value={user?.email || ''}
                     readOnly
                     className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none opacity-80 cursor-not-allowed"
                   />
                 </div>
               </div>
+
+              <div className="pt-4 mt-4 border-t border-border">
+                <h4 className="font-medium text-text text-sm mb-3">Authentication</h4>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-background border border-border rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium text-text">Google Account</p>
+                    <p className="text-xs text-textMuted mt-0.5">
+                      {isGoogleLinked ? 'Google account linked' : 'Google account not linked'}
+                    </p>
+                  </div>
+
+                  {!isGoogleLinked && (
+                    <div className="w-auto relative z-0">
+                      <GoogleLogin
+                        onSuccess={handleGoogleSuccess}
+                        onError={() => setLinkError('Google authentication failed. Please try again.')}
+                        shape="rectangular"
+                        size="medium"
+                        text="continue_with"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {linkError && (
+                  <div className="mt-3 text-sm text-red-500 bg-red-500/10 p-3 rounded-lg border border-red-500/20">
+                    {linkError}
+                  </div>
+                )}
+
+                {linkSuccess && (
+                  <div className="mt-3 text-sm text-green-500 bg-green-500/10 p-3 rounded-lg border border-green-500/20">
+                    Google account linked successfully.
+                  </div>
+                )}
+              </div>
+
               <p className="text-xs text-textMuted pt-2">
                 * Profile editing is currently managed by your authentication provider.
               </p>
@@ -74,8 +173,8 @@ export function SettingsPage() {
                   <h4 className="font-medium text-text text-sm">Strict Streak Mode</h4>
                   <p className="text-xs text-textMuted mt-1">Require at least 30 minutes of coding to maintain your streak.</p>
                 </div>
-                <label className="relative inline-flex items-center cursor-not-allowed opacity-70">
-                  <input type="checkbox" className="sr-only peer" disabled />
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" className="sr-only peer" checked={strictStreakMode} onChange={(e) => setStrictStreakMode(e.target.checked)} />
                   <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                 </label>
               </div>
@@ -84,21 +183,32 @@ export function SettingsPage() {
                   <h4 className="font-medium text-text text-sm">Idle Timeout</h4>
                   <p className="text-xs text-textMuted mt-1">Time before a session is marked inactive.</p>
                 </div>
-                <select disabled className="px-3 py-2 bg-background border border-border rounded-lg text-sm text-text cursor-not-allowed opacity-80">
-                  <option>5 minutes</option>
-                  <option>10 minutes</option>
-                  <option>15 minutes</option>
+                <select value={idleTimeoutMinutes} onChange={(e) => setIdleTimeoutMinutes(Number(e.target.value))} className="px-3 py-2 bg-background border border-border rounded-lg text-sm text-text">
+                  <option value={5}>5 minutes</option>
+                  <option value={10}>10 minutes</option>
+                  <option value={15}>15 minutes</option>
                 </select>
               </div>
               <p className="text-xs text-textMuted pt-2">
-                * Advanced tracking settings will be available in a future update. CodeStreak defaults to a 5-minute idle timeout.
+                * The idle timeout overrides your VS Code local settings when authenticated.
               </p>
             </div>
           </div>
-          
-          <div className="flex justify-end">
-            <button disabled className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white font-medium rounded-lg opacity-50 cursor-not-allowed transition-opacity">
-              <Save size={16} /> Save Changes
+
+          <div className="flex items-center justify-between">
+            <div>
+              {saveMessage && (
+                <span className={`text-sm ${saveMessage.type === 'success' ? 'text-green-500' : 'text-red-500'}`}>
+                  {saveMessage.text}
+                </span>
+              )}
+            </div>
+            <button
+              onClick={handleSave}
+              disabled={!hasChanges || isSaving}
+              className={`flex items-center gap-2 px-6 py-2.5 bg-primary text-white font-medium rounded-lg transition-opacity ${(!hasChanges || isSaving) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+            >
+              <Save size={16} /> {isSaving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </div>

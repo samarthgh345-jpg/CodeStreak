@@ -2,12 +2,12 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001';
 
 export async function apiFetch(endpoint: string, options: RequestInit = {}) {
   const token = localStorage.getItem('codestreak.auth.token');
-  
+
   const headers = new Headers(options.headers);
   if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
-  
+
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
@@ -47,7 +47,7 @@ export async function getActivities(params?: {
 
   const query = urlParams.toString();
   const endpoint = query ? `/api/activity?${query}` : '/api/activity';
-  
+
   return apiFetch(endpoint);
 }
 
@@ -63,7 +63,7 @@ export async function getUnifiedAnalytics(params?: {
 
   const query = urlParams.toString();
   const endpoint = query ? `/api/analytics?${query}` : '/api/analytics';
-  
+
   return apiFetch(endpoint);
 }
 
@@ -85,6 +85,27 @@ export async function getProjects(params?: {
 
   const query = urlParams.toString();
   const endpoint = query ? `/api/projects?${query}` : '/api/projects';
-  
+
   return apiFetch(endpoint);
+}
+
+export async function googleLogin(credential: string) {
+  return apiFetch('/api/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+  });
+}
+
+export async function linkGoogleAccount(credential: string) {
+  return apiFetch('/api/auth/google/link', {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+  });
+}
+
+export async function updatePreferences(preferences: any) {
+  return apiFetch('/api/auth/me/preferences', {
+    method: 'PATCH',
+    body: JSON.stringify(preferences),
+  });
 }

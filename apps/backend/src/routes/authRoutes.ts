@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { register, login, me } from '../controllers/authController';
+import { register, login, me, googleLogin, googleLink, getPreferences, updatePreferences } from '../controllers/authController';
 import { requireAuth } from '../middleware/authMiddleware';
 
 const router = Router();
@@ -19,6 +19,10 @@ const authLimiter = rateLimit({
 
 router.post('/auth/register', authLimiter, register);
 router.post('/auth/login', authLimiter, login);
+router.post('/auth/google', authLimiter, googleLogin);
+router.post('/auth/google/link', requireAuth, authLimiter, googleLink);
 router.get('/auth/me', requireAuth, me);
+router.get('/auth/me/preferences', requireAuth, getPreferences);
+router.patch('/auth/me/preferences', requireAuth, updatePreferences);
 
 export default router;

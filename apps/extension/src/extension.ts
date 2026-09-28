@@ -56,7 +56,12 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(activityTracker);
 
   // Setup Sync Service
-  syncService = new SyncService(context.globalState, backendUrl, authService);
+  syncService = new SyncService(context.globalState, backendUrl, authService, (prefs) => {
+    Logger.info(`CodeStreak: Applying preferences from server: ${JSON.stringify(prefs)}`);
+    if (prefs && prefs.idleTimeoutMinutes) {
+      sessionManager.setIdleThresholdMinutes(prefs.idleTimeoutMinutes);
+    }
+  });
   syncService.start();
 
   // Register Commands

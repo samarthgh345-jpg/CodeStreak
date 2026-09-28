@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@codestreak/shared": "*",
+    "@react-oauth/google": "^0.13.5",
     "@tailwindcss/postcss": "^4.3.3",
     "@tailwindcss/vite": "^4.3.3",
     "autoprefixer": "^10.5.4",
