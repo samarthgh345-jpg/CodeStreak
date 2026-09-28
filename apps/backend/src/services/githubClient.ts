@@ -66,7 +66,7 @@ export class GitHubClient {
     
     try {
       while (page <= maxPages) {
-        const response = await fetch(`${GITHUB_API_BASE}/users/${username}/repos?sort=updated&per_page=100&page=${page}`, {
+        const response = await fetch(`${GITHUB_API_BASE}/user/repos?sort=updated&per_page=100&page=${page}&affiliation=owner,collaborator,organization_member`, {
           headers: this.getHeaders(),
         });
         
@@ -88,44 +88,79 @@ export class GitHubClient {
     }
   }
 
-  async getRepositoryCommits(owner: string, repo: string, author: string, since: Date) {
-    const allCommits: any[] = [];
-    let page = 1;
-    const maxPages = 10; // Enforce bounded pagination
-    
+  async getRepositoryBranches(owner: string, repo: string) {
     try {
-      while (page <= maxPages) {
-        const query = new URLSearchParams({
-          author,
-          since: since.toISOString(),
-          per_page: '100',
-          page: page.toString()
-        }).toString();
-        
-        const response = await fetch(`${GITHUB_API_BASE}/repos/${owner}/${repo}/commits?${query}`, {
-          headers: this.getHeaders(),
-        });
-        
-        if (!response.ok) {
-          if (response.status === 409 || response.status === 404) {
-            break; // Empty or inaccessible repo
-          }
-          this.handleApiError(response);
-        }
-        
-        const commits = await response.json();
-        if (!Array.isArray(commits) || commits.length === 0) break;
-        
-        allCommits.push(...commits);
-        
-        if (commits.length < 100) break;
-        page++;
+      const response = await fetch(`${GITHUB_API_BASE}/repos/${owner}/${repo}/branches?per_page=100`, {
+        headers: this.getHeaders(),
+      });
+      if (!response.ok) {
+        if (response.status === 409 || response.status === 404) return [];
+        this.handleApiError(response);
       }
-      return allCommits;
+      return await response.json();
     } catch (err: any) {
       if (err instanceof GitHubAuthError || err instanceof GitHubRateLimitError) throw err;
-      throw new Error(`GitHub network error: ${err.message}`);
+      return [];
     }
+  }
+
+  async getRepositoryCommits(owner: string, repo: string, author: string, since: Date) {
+    const allCommits = new Map<string, any>();
+    
+    let branches = await this.getRepositoryBranches(owner, repo);
+    if (!Array.isArray(branches) || branches.length === 0) {
+      branches = [{ name: undefined }]; // Fallback to default branch
+    }
+
+    // Limit to 50 branches to protect rate limits on very large repositories
+    const branchesToProcess = branches.slice(0, 50);
+
+    for (const branch of branchesToProcess) {
+      let page = 1;
+      const maxPages = 5; // Enforce bounded pagination per branch
+      
+      try {
+        while (page <= maxPages) {
+          const params: Record<string, string> = {
+            author,
+            since: since.toISOString(),
+            per_page: '100',
+            page: page.toString()
+          };
+          if (branch.name) {
+            params.sha = branch.name;
+          }
+
+          const query = new URLSearchParams(params).toString();
+          
+          const response = await fetch(`${GITHUB_API_BASE}/repos/${owner}/${repo}/commits?${query}`, {
+            headers: this.getHeaders(),
+          });
+          
+          if (!response.ok) {
+            if (response.status === 409 || response.status === 404 || response.status === 422) {
+              break; // Empty, inaccessible, or unprocessable branch
+            }
+            this.handleApiError(response);
+          }
+          
+          const commits = await response.json();
+          if (!Array.isArray(commits) || commits.length === 0) break;
+          
+          for (const c of commits) {
+            allCommits.set(c.sha, c);
+          }
+          
+          if (commits.length < 100) break;
+          page++;
+        }
+      } catch (err: any) {
+        if (err instanceof GitHubAuthError || err instanceof GitHubRateLimitError) throw err;
+        // Silently skip problematic branches (e.g. branch was just deleted)
+      }
+    }
+    
+    return Array.from(allCommits.values());
   }
 
   private getHeaders() {
