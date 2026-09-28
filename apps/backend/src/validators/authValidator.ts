@@ -42,6 +42,18 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
+// ─── Change Password ──────────────────────────────────────────────────────────
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string({ required_error: 'Current password is required' }),
+  newPassword: z
+    .string({ required_error: 'New password is required' })
+    .max(1024, 'Password cannot exceed 1024 characters')
+    .min(8, 'Password must be at least 8 characters'),
+});
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 
 // ─── Google Login ─────────────────────────────────────────────────────────────
 
@@ -62,3 +74,11 @@ export const preferencesSchema = z.object({
 }).strict('Unknown preference field provided');
 
 export type PreferencesInput = z.infer<typeof preferencesSchema>;
+
+// ─── Profile ─────────────────────────────────────────────────────────────
+
+export const profileSchema = z.object({
+  profileImageUrl: z.string().url('Must be a valid URL').max(2048, 'URL cannot exceed 2048 characters').nullable().optional(),
+}).strict('Unknown profile field provided');
+
+export type ProfileInput = z.infer<typeof profileSchema>;

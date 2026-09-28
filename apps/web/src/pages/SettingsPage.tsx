@@ -3,7 +3,7 @@ import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
 import { User, Shield, Monitor, MonitorPlay, Save } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
-import { linkGoogleAccount, updatePreferences } from '../lib/api';
+import { linkGoogleAccount, updatePreferences, changePassword, updateProfile } from '../lib/api';
 
 export function SettingsPage() {
   const { user, updateUser } = useAuth();
@@ -19,6 +19,17 @@ export function SettingsPage() {
   
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
+  const [photoUrlInput, setPhotoUrlInput] = useState('');
+  const [isSavingPhoto, setIsSavingPhoto] = useState(false);
+  const [photoMessage, setPhotoMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
 
   const hasChanges = strictStreakMode !== (user?.preferences?.strictStreakMode ?? false) ||
                      idleTimeoutMinutes !== (user?.preferences?.idleTimeoutMinutes ?? 5) ||
@@ -71,6 +82,73 @@ export function SettingsPage() {
     }
   };
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      setPasswordMessage({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordMessage({ type: 'error', text: 'New password must be at least 8 characters.' });
+      return;
+    }
+    
+    setIsChangingPassword(true);
+    setPasswordMessage(null);
+    try {
+      const res = await changePassword({ currentPassword, newPassword });
+      if (res.success) {
+        setPasswordMessage({ type: 'success', text: 'Password changed successfully.' });
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        setPasswordMessage({ type: 'error', text: res.error?.message || 'Failed to change password.' });
+      }
+    } catch (err: any) {
+      setPasswordMessage({ type: 'error', text: err.data?.error?.message || 'Network error. Please try again.' });
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
+  const handleSavePhoto = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setIsSavingPhoto(true);
+    setPhotoMessage(null);
+    try {
+      const res = await updateProfile({ profileImageUrl: photoUrlInput || null });
+      if (res.success && res.data?.user) {
+        updateUser(res.data.user);
+        setShowPhotoModal(false);
+        setPhotoUrlInput('');
+      } else {
+        setPhotoMessage({ type: 'error', text: res.error?.message || 'Failed to update profile picture.' });
+      }
+    } catch (err: any) {
+      setPhotoMessage({ type: 'error', text: err.data?.error?.message || 'Network error. Please try again.' });
+    } finally {
+      setIsSavingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setIsSavingPhoto(true);
+    setPhotoMessage(null);
+    try {
+      const res = await updateProfile({ profileImageUrl: null });
+      if (res.success && res.data?.user) {
+        updateUser(res.data.user);
+      } else {
+        setPhotoMessage({ type: 'error', text: res.error?.message || 'Failed to remove profile picture.' });
+      }
+    } catch (err: any) {
+      setPhotoMessage({ type: 'error', text: err.data?.error?.message || 'Network error. Please try again.' });
+    } finally {
+      setIsSavingPhoto(false);
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="mb-8">
@@ -106,6 +184,77 @@ export function SettingsPage() {
               <h3 className="font-semibold text-text">Account Details</h3>
             </div>
             <div className="p-6 space-y-4">
+              <div className="mb-6">
+                <h4 className="font-medium text-text text-sm mb-4">Profile</h4>
+                <div className="flex items-center gap-6">
+                  <div className="h-20 w-20 rounded-full bg-gradient-to-tr from-primary to-blue-400 flex items-center justify-center text-white text-2xl font-bold shadow-sm overflow-hidden flex-shrink-0">
+                    {user?.profileImageUrl ? (
+                      <img src={user.profileImageUrl} alt="Profile" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.innerText = (user?.displayName?.[0] || user?.email?.[0] || 'D').toUpperCase(); }} />
+                    ) : (
+                      (user?.displayName?.[0] || user?.email?.[0] || 'D').toUpperCase()
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => { setPhotoUrlInput(user?.profileImageUrl || ''); setShowPhotoModal(true); }}
+                        className="px-3 py-1.5 bg-primary/10 text-primary font-medium rounded-lg text-sm hover:bg-primary/20 transition-colors"
+                      >
+                        Change photo
+                      </button>
+                      <button 
+                        onClick={handleRemovePhoto}
+                        disabled={!user?.profileImageUrl || isSavingPhoto}
+                        className={`px-3 py-1.5 text-red-500 font-medium rounded-lg text-sm border border-red-500/20 transition-colors ${(!user?.profileImageUrl || isSavingPhoto) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-500/10'}`}
+                      >
+                        Remove photo
+                      </button>
+                    </div>
+                    {photoMessage && (
+                      <span className={`text-xs ${photoMessage.type === 'success' ? 'text-green-500' : 'text-red-500'}`}>
+                        {photoMessage.text}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Photo Modal */}
+              {showPhotoModal && (
+                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                  <div className="bg-surface border border-border rounded-xl shadow-lg w-full max-w-md p-6">
+                    <h3 className="text-lg font-bold text-text mb-2">Change Profile Picture</h3>
+                    <p className="text-sm text-textMuted mb-4">Enter a URL to your new profile picture.</p>
+                    <form onSubmit={handleSavePhoto}>
+                      <input
+                        type="url"
+                        value={photoUrlInput}
+                        onChange={(e) => setPhotoUrlInput(e.target.value)}
+                        placeholder="https://example.com/avatar.jpg"
+                        className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none focus:border-primary mb-4"
+                        required
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowPhotoModal(false)}
+                          className="px-4 py-2 text-textMuted hover:text-text rounded-lg text-sm transition-colors"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSavingPhoto}
+                          className={`px-4 py-2 bg-primary text-white font-medium rounded-lg text-sm transition-opacity ${isSavingPhoto ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+                        >
+                          {isSavingPhoto ? 'Saving...' : 'Save'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-textMuted mb-1">Display Name</label>
@@ -261,7 +410,65 @@ export function SettingsPage() {
               <h3 className="font-semibold text-text">Security</h3>
             </div>
             <div className="p-6 space-y-4">
-              <p className="text-sm text-textMuted">Security settings are coming soon.</p>
+              <div>
+                <h4 className="font-medium text-text text-sm">Password</h4>
+                <p className="text-xs text-textMuted mt-1">Change your CodeStreak account password.</p>
+              </div>
+              
+              {user?.authProvider === 'google' ? (
+                <div className="bg-blue-500/10 text-blue-500 p-4 rounded-lg border border-blue-500/20 text-sm">
+                  Your account currently uses Google authentication and does not have a CodeStreak password to change.
+                </div>
+              ) : (
+                <form onSubmit={handleChangePassword} className="space-y-4 pt-2">
+                  <div>
+                    <label className="block text-sm font-medium text-textMuted mb-1">Current Password</label>
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      required
+                      className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-textMuted mb-1">New Password</label>
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                      className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-textMuted mb-1">Confirm New Password</label>
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      required
+                      className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none focus:border-primary"
+                    />
+                  </div>
+
+                  {passwordMessage && (
+                    <div className={`text-sm p-3 rounded-lg border ${passwordMessage.type === 'success' ? 'text-green-500 bg-green-500/10 border-green-500/20' : 'text-red-500 bg-red-500/10 border-red-500/20'}`}>
+                      {passwordMessage.text}
+                    </div>
+                  )}
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={isChangingPassword}
+                      className={`px-4 py-2 bg-primary text-white font-medium rounded-lg text-sm transition-opacity ${isChangingPassword ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+                    >
+                      {isChangingPassword ? 'Changing...' : 'Change Password'}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
           )}

@@ -6,6 +6,7 @@ interface User {
   id: string;
   email: string;
   displayName: string | null;
+  profileImageUrl?: string | null;
   authProvider?: 'local' | 'google' | 'both';
   googleId?: string | null;
   preferences?: {

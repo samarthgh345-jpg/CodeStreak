@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { User } from '../models/User';
-import { registerSchema, loginSchema, googleLoginSchema, preferencesSchema } from '../validators/authValidator';
+import { registerSchema, loginSchema, googleLoginSchema, preferencesSchema, changePasswordSchema, profileSchema } from '../validators/authValidator';
 import { signToken } from '../utils/jwt';
 import { OAuth2Client } from 'google-auth-library';
 
@@ -59,6 +59,7 @@ export async function register(req: Request, res: Response, next: NextFunction) 
           id: user._id,
           email: user.email,
           displayName: user.displayName ?? null,
+          profileImageUrl: user.profileImageUrl ?? null,
           createdAt: user.createdAt,
         },
       },
@@ -137,6 +138,7 @@ export async function login(req: Request, res: Response, next: NextFunction) {
           id: user._id,
           email: user.email,
           displayName: user.displayName ?? null,
+          profileImageUrl: user.profileImageUrl ?? null,
           authProvider: user.authProvider,
           googleId: user.googleId ?? null,
           preferences: user.preferences || {
@@ -206,6 +208,7 @@ export async function me(req: Request, res: Response, next: NextFunction) {
           id: user._id,
           email: user.email,
           displayName: user.displayName ?? null,
+          profileImageUrl: user.profileImageUrl ?? null,
           authProvider: user.authProvider,
           googleId: user.googleId ?? null,
           preferences: user.preferences || {
@@ -287,6 +290,7 @@ export async function googleLogin(req: Request, res: Response, next: NextFunctio
           id: user._id,
           email: user.email,
           displayName: user.displayName ?? null,
+          profileImageUrl: user.profileImageUrl ?? null,
           authProvider: user.authProvider,
           googleId: user.googleId ?? null,
           preferences: user.preferences || {
@@ -389,6 +393,7 @@ export async function googleLink(req: Request, res: Response, next: NextFunction
             id: currentUser._id,
             email: currentUser.email,
             displayName: currentUser.displayName ?? null,
+            profileImageUrl: currentUser.profileImageUrl ?? null,
             authProvider: currentUser.authProvider,
             googleId: currentUser.googleId ?? null,
             preferences: currentUser.preferences || {
@@ -422,6 +427,7 @@ export async function googleLink(req: Request, res: Response, next: NextFunction
           id: currentUser._id,
           email: currentUser.email,
           displayName: currentUser.displayName ?? null,
+          profileImageUrl: currentUser.profileImageUrl ?? null,
           authProvider: currentUser.authProvider,
           googleId: currentUser.googleId ?? null,
           preferences: currentUser.preferences || {
@@ -534,6 +540,107 @@ export async function updatePreferences(req: Request, res: Response, next: NextF
       success: true,
       data: {
         preferences: user.preferences,
+      },
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'Validation error',
+          details: error.errors,
+        },
+      });
+    }
+    return next(error);
+  }
+}
+
+// ─── Change Password ─────────────────────────────────────────────────────────
+
+export async function changePassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+    const validated = changePasswordSchema.parse(req.body);
+
+    const user = await User.findById(userId).select('+password');
+    if (!user) {
+      return res.status(404).json({ success: false, error: { message: 'User not found' } });
+    }
+
+    if (user.authProvider === 'google' && !user.password) {
+      return res.status(400).json({
+        success: false,
+        error: { message: 'Your account is linked via Google and does not have a password.' },
+      });
+    }
+
+    const passwordValid = await user.comparePassword(validated.currentPassword);
+    if (!passwordValid) {
+      return res.status(401).json({
+        success: false,
+        error: { message: 'Current password is incorrect.' },
+      });
+    }
+
+    user.password = validated.newPassword;
+    await user.save(); // Relies on the existing pre-save hook to hash the password
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        message: 'Password changed successfully',
+      },
+    });
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          message: 'Validation error',
+          details: error.errors,
+        },
+      });
+    }
+    return next(error);
+  }
+}
+
+// ─── Profile Update ──────────────────────────────────────────────────────────
+
+export async function updateProfile(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+    const validated = profileSchema.parse(req.body);
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ success: false, error: { message: 'User not found' } });
+    }
+
+    if (validated.profileImageUrl !== undefined) {
+      user.profileImageUrl = validated.profileImageUrl === null ? undefined : validated.profileImageUrl;
+    }
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        user: {
+          id: user._id,
+          email: user.email,
+          displayName: user.displayName ?? null,
+          profileImageUrl: user.profileImageUrl ?? null,
+          authProvider: user.authProvider,
+          googleId: user.googleId ?? null,
+          preferences: user.preferences || {
+            strictStreakMode: false,
+            idleTimeoutMinutes: 5,
+            enableTracking: true,
+            autoSync: true,
+          },
+        },
       },
     });
   } catch (error) {

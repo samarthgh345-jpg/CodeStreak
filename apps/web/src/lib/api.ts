@@ -109,3 +109,17 @@ export async function updatePreferences(preferences: any) {
     body: JSON.stringify(preferences),
   });
 }
+
+export async function changePassword(data: { currentPassword: string; newPassword: string }) {
+  return apiFetch('/api/auth/me/password', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateProfile(data: { profileImageUrl: string | null }) {
+  return apiFetch('/api/auth/me/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  });
+}
