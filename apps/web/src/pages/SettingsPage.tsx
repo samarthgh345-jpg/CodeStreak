@@ -9,6 +9,7 @@ export function SettingsPage() {
   const { user, updateUser } = useAuth();
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkSuccess, setLinkSuccess] = useState<boolean>(false);
+  const [activeSection, setActiveSection] = useState<'account' | 'appearance' | 'tracking' | 'security'>('account');
 
   const [strictStreakMode, setStrictStreakMode] = useState(user?.preferences?.strictStreakMode ?? false);
   const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState(user?.preferences?.idleTimeoutMinutes ?? 5);
@@ -81,17 +82,16 @@ export function SettingsPage() {
         {/* Settings Navigation */}
         <div className="col-span-1">
           <nav className="flex flex-col space-y-1">
-            <button className="flex items-center gap-3 px-3 py-2.5 bg-primary/10 text-primary font-medium rounded-lg text-sm transition-colors">
+            <button onClick={() => setActiveSection('account')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'account' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <User size={16} /> Account
             </button>
-            <button className="flex items-center gap-3 px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
+            <button onClick={() => setActiveSection('appearance')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'appearance' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <Monitor size={16} /> Appearance
             </button>
-            <button className="flex items-center justify-between px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
-              <div className="flex items-center gap-3"><MonitorPlay size={16} /> Tracking</div>
-              <span className="text-[10px] uppercase bg-surface px-1.5 py-0.5 rounded">Soon</span>
+            <button onClick={() => setActiveSection('tracking')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'tracking' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+              <MonitorPlay size={16} /> Tracking
             </button>
-            <button className="flex items-center justify-between px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
+            <button onClick={() => setActiveSection('security')} className={`flex items-center justify-between px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'security' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <div className="flex items-center gap-3"><Shield size={16} /> Security</div>
               <span className="text-[10px] uppercase bg-surface px-1.5 py-0.5 rounded">Soon</span>
             </button>
@@ -100,6 +100,7 @@ export function SettingsPage() {
 
         {/* Settings Content */}
         <div className="col-span-1 md:col-span-3 space-y-6">
+          {activeSection === 'account' && (
           <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-border bg-background/50">
               <h3 className="font-semibold text-text">Account Details</h3>
@@ -168,7 +169,9 @@ export function SettingsPage() {
               </p>
             </div>
           </div>
+          )}
 
+          {activeSection === 'appearance' && (
           <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-border bg-background/50">
               <h3 className="font-semibold text-text">Appearance</h3>
@@ -196,7 +199,9 @@ export function SettingsPage() {
               </div>
             </div>
           </div>
+          )}
 
+          {activeSection === 'tracking' && (
           <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-border bg-background/50">
               <h3 className="font-semibold text-text">Developer Tracking</h3>
@@ -248,6 +253,18 @@ export function SettingsPage() {
               </p>
             </div>
           </div>
+          )}
+
+          {activeSection === 'security' && (
+          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-border bg-background/50">
+              <h3 className="font-semibold text-text">Security</h3>
+            </div>
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-textMuted">Security settings are coming soon.</p>
+            </div>
+          </div>
+          )}
 
           <div className="flex items-center justify-between">
             <div>
