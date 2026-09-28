@@ -8,6 +8,7 @@ import integrationRoutes from './routes/integrationRoutes';
 import activityRoutes from './routes/activityRoutes';
 import analyticsRoutes from './routes/analyticsRoutes';
 import projectsRoutes from './routes/projectsRoutes';
+import subscriptionRoutes from './routes/subscriptionRoutes';
 import { notFoundHandler } from './middleware/notFound';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -34,6 +35,7 @@ app.use(express.json({ limit: '100kb' })); // Added 100kb limit to JSON parsing 
 app.use('/api', healthRoutes);
 app.use('/api', sessionRoutes);
 app.use('/api', authRoutes);
+app.use('/api', subscriptionRoutes);
 app.use('/api', activityRoutes);
 app.use('/api', analyticsRoutes);
 app.use('/api/integrations', integrationRoutes);

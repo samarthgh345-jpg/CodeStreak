@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
-import { User, Shield, Monitor, MonitorPlay, Save } from 'lucide-react';
+import { User, Shield, Monitor, MonitorPlay, Save, CreditCard, Check } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
-import { linkGoogleAccount, updatePreferences, changePassword, updateProfile } from '../lib/api';
+import { linkGoogleAccount, updatePreferences, changePassword, updateProfile, getSubscription, getSubscriptionPlans } from '../lib/api';
+import type { Subscription, PlanConfig } from '../types/subscription';
 
 export function SettingsPage() {
   const { user, updateUser } = useAuth();
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkSuccess, setLinkSuccess] = useState<boolean>(false);
-  const [activeSection, setActiveSection] = useState<'account' | 'appearance' | 'tracking' | 'security'>('account');
+  const [activeSection, setActiveSection] = useState<'account' | 'appearance' | 'tracking' | 'security' | 'billing'>('account');
 
   const [strictStreakMode, setStrictStreakMode] = useState(user?.preferences?.strictStreakMode ?? false);
   const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState(user?.preferences?.idleTimeoutMinutes ?? 5);
@@ -30,6 +31,10 @@ export function SettingsPage() {
   const [photoUrlInput, setPhotoUrlInput] = useState('');
   const [isSavingPhoto, setIsSavingPhoto] = useState(false);
   const [photoMessage, setPhotoMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
+  const [plans, setPlans] = useState<PlanConfig[]>([]);
+  const [loadingBilling, setLoadingBilling] = useState(false);
 
   const hasChanges = strictStreakMode !== (user?.preferences?.strictStreakMode ?? false) ||
                      idleTimeoutMinutes !== (user?.preferences?.idleTimeoutMinutes ?? 5) ||
@@ -58,6 +63,21 @@ export function SettingsPage() {
       setIsSaving(false);
     }
   };
+
+  useEffect(() => {
+    if (activeSection === 'billing') {
+      setLoadingBilling(true);
+      Promise.all([getSubscription(), getSubscriptionPlans()])
+        .then(([subRes, plansRes]) => {
+          if (subRes.success) setSubscription(subRes.data.subscription);
+          if (plansRes.success) {
+            const order: any = { FREE: 1, DEVELOPER: 2, PRO: 3, BUILDER: 4 };
+            setPlans(plansRes.data.plans.sort((a: any, b: any) => order[a.id] - order[b.id]));
+          }
+        })
+        .finally(() => setLoadingBilling(false));
+    }
+  }, [activeSection]);
 
   const handleGoogleSuccess = async (credentialResponse: any) => {
     if (!credentialResponse.credential) return;
@@ -168,6 +188,9 @@ export function SettingsPage() {
             </button>
             <button onClick={() => setActiveSection('tracking')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'tracking' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <MonitorPlay size={16} /> Tracking
+            </button>
+            <button onClick={() => setActiveSection('billing')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'billing' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+              <CreditCard size={16} /> Billing
             </button>
             <button onClick={() => setActiveSection('security')} className={`flex items-center justify-between px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'security' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <div className="flex items-center gap-3"><Shield size={16} /> Security</div>
@@ -468,6 +491,84 @@ export function SettingsPage() {
                     </button>
                   </div>
                 </form>
+              )}
+            </div>
+          </div>
+          )}
+
+          {activeSection === 'billing' && (
+          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-border bg-background/50">
+              <h3 className="font-semibold text-text">Subscription & Billing</h3>
+            </div>
+            <div className="p-6">
+              {loadingBilling ? (
+                <div className="py-8 text-center text-textMuted animate-pulse">Loading subscription details...</div>
+              ) : (
+                <div className="space-y-8">
+                  {subscription && (
+                    <div className="bg-background border border-border p-5 rounded-lg flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-textMuted mb-1">Current Plan</p>
+                        <div className="flex items-center gap-3">
+                          <h4 className="text-xl font-bold text-text">{subscription.plan.name}</h4>
+                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-green-500/10 text-green-500 uppercase border border-green-500/20">
+                            {subscription.status}
+                          </span>
+                        </div>
+                        <p className="text-sm text-textMuted mt-1">₹{subscription.plan.price}/month</p>
+                      </div>
+                      <div className="text-right text-sm text-textMuted">
+                        <p>Source limit: {subscription.entitlements.sourceLimit}</p>
+                        <p>History: {subscription.entitlements.historyDays === null ? 'Unlimited' : `${subscription.entitlements.historyDays} days`}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <h4 className="font-medium text-text text-sm mb-4">Available Plans</h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {plans.map((p) => {
+                        const isCurrent = subscription?.plan.id === p.id;
+                        return (
+                          <div key={p.id} className={`flex flex-col bg-background border ${isCurrent ? 'border-primary' : 'border-border'} rounded-lg p-5 relative`}>
+                            {isCurrent && (
+                              <div className="absolute top-0 right-0 bg-primary text-white text-[10px] uppercase font-bold px-2 py-1 rounded-bl-lg rounded-tr-lg">
+                                Active
+                              </div>
+                            )}
+                            <h5 className="font-bold text-text text-lg">{p.name}</h5>
+                            <div className="my-2 text-2xl font-bold text-text">
+                              ₹{p.price}<span className="text-sm font-normal text-textMuted">/mo</span>
+                            </div>
+                            <div className="flex-1 text-sm text-textMuted space-y-2 mt-4 mb-6">
+                              <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> {p.sourceLimit} sources</p>
+                              <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> {p.historyDays === null ? 'Unlimited' : `${p.historyDays}-day`} history</p>
+                              {p.features.advancedAnalytics && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> Advanced analytics</p>}
+                              {p.features.csvExport && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> CSV export</p>}
+                              {p.features.jsonExport && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> JSON export</p>}
+                              {p.features.advancedInsights && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> Advanced insights</p>}
+                              {p.features.customIntegrations && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> Custom integrations</p>}
+                              {p.features.apiWebhooks && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> API & Webhooks</p>}
+                            </div>
+                            <button
+                              disabled={isCurrent || p.id === 'FREE'}
+                              className={`w-full py-2 rounded-lg text-sm font-medium transition-colors ${
+                                isCurrent
+                                  ? 'bg-surface border border-border text-textMuted cursor-default'
+                                  : p.id === 'FREE'
+                                  ? 'bg-surface border border-border text-textMuted cursor-default'
+                                  : 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20'
+                              }`}
+                            >
+                              {isCurrent ? 'Current Plan' : (p.id === 'FREE' ? 'Default' : 'Coming Soon')}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           </div>

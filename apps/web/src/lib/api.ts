@@ -123,3 +123,11 @@ export async function updateProfile(data: { profileImageUrl: string | null }) {
     body: JSON.stringify(data),
   });
 }
+
+export async function getSubscription() {
+  return apiFetch('/api/subscription');
+}
+
+export async function getSubscriptionPlans() {
+  return apiFetch('/api/subscription/plans');
+}
