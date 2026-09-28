@@ -92,8 +92,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 <span className="text-sm font-semibold text-text">{user?.displayName || 'Developer'}</span>
                 <span className="text-xs text-textMuted">Developer</span>
               </div>
-              <div className="h-9 w-9 rounded-full bg-gradient-to-tr from-primary to-blue-400 flex items-center justify-center text-white font-bold shadow-sm">
-                {(user?.displayName?.[0] || user?.email?.[0] || 'D').toUpperCase()}
+              <div className="h-9 w-9 rounded-full bg-gradient-to-tr from-primary to-blue-400 flex items-center justify-center text-white font-bold shadow-sm overflow-hidden flex-shrink-0">
+                {user?.profileImageUrl ? (
+                  <img src={user.profileImageUrl} alt="Profile" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.innerText = (user?.displayName?.[0] || user?.email?.[0] || 'D').toUpperCase(); }} />
+                ) : (
+                  (user?.displayName?.[0] || user?.email?.[0] || 'D').toUpperCase()
+                )}
               </div>
 
               {/* Dropdown Menu */}

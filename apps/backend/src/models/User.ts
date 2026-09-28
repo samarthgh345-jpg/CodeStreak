@@ -15,6 +15,7 @@ export interface IUser extends Document {
    */
   password?: string;
   displayName?: string;
+  profileImageUrl?: string;
   googleId?: string;
   authProvider: 'local' | 'google' | 'both';
   preferences: {
@@ -66,6 +67,12 @@ const userSchema = new Schema<IUser>(
       type: String,
       trim: true,
       maxlength: [DISPLAY_NAME_MAX_LENGTH, `Display name must be ${DISPLAY_NAME_MAX_LENGTH} characters or fewer`],
+    },
+
+    profileImageUrl: {
+      type: String,
+      trim: true,
+      maxlength: [2048, 'URL cannot exceed 2048 characters'],
     },
 
     googleId: {
