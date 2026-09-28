@@ -2,10 +2,10 @@ import { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import { Session } from '../models/Session';
 import { CodingActivity, ActivitySourceType, ActivityType } from '../models/CodingActivity';
-
+import { EntitlementService } from '../services/entitlementService';
 export async function getUnifiedAnalytics(req: Request, res: Response, next: NextFunction) {
   try {
-    const userId = req.user?.userId;
+    const userId = req.user?.userId as string;
     if (!userId) {
       return res.status(401).json({ success: false, error: { message: 'Unauthorized' } });
     }
@@ -36,10 +36,20 @@ export async function getUnifiedAnalytics(req: Request, res: Response, next: Nex
       }
     } else {
       startD = new Date();
-      startD.setUTCDate(startD.getUTCDate() - 30);
       startD.setUTCHours(0, 0, 0, 0);
     }
 
+    // Enforce history limit based on entitlement
+
+    const historyLimitDays = await EntitlementService.getHistoryDays(userId);
+    if (historyLimitDays !== null) {
+      const maxStart = new Date();
+      maxStart.setUTCDate(maxStart.getUTCDate() - historyLimitDays);
+      maxStart.setUTCHours(0, 0, 0, 0);
+      if (startD < maxStart) {
+        startD = maxStart;
+      }
+    }
     if (endDate) {
       endD = new Date(endDate as string);
       if (isNaN(endD.getTime())) {

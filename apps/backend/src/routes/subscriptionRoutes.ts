@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getSubscription, getSubscriptionPlans, createRazorpayCustomer, createRazorpaySubscription, handleRazorpayWebhook } from '../controllers/subscriptionController';
+import { getSubscription, getSubscriptionPlans, createRazorpayCustomer, createRazorpaySubscription, handleRazorpayWebhook, getEntitlements, cancelSubscription } from '../controllers/subscriptionController';
 import { requireAuth } from '../middleware/authMiddleware';
 import rateLimit from 'express-rate-limit';
 
@@ -15,11 +15,14 @@ const authLimiter = rateLimit({
     error: { message: 'Too many requests, please try again later.' },
   },
 });
-
-router.get('/subscription/plans', getSubscriptionPlans); // Plans can be public
 router.get('/subscription', requireAuth, getSubscription);
-router.post('/subscription/razorpay/customer', requireAuth, authLimiter, createRazorpayCustomer);
-router.post('/subscription/razorpay/create', requireAuth, authLimiter, createRazorpaySubscription);
+router.get('/subscription/plans', getSubscriptionPlans);
+router.get('/subscription/entitlements', requireAuth, getEntitlements);
+router.post('/subscription/cancel', requireAuth, authLimiter, cancelSubscription);
+
+// Razorpay routes (no auth for webhook)
+router.post('/subscription/razorpay/customer', requireAuth, createRazorpayCustomer);
+router.post('/subscription/razorpay/create', requireAuth, createRazorpaySubscription);
 router.post('/subscription/razorpay/webhook', handleRazorpayWebhook);
 
 export default router;

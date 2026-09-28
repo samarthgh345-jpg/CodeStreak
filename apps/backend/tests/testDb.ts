@@ -1,15 +1,17 @@
+process.env.MONGOMS_SKIP_MD5_CHECK = 'true';
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+// Removed static import; using dynamic require after env vars
 
-let mongoServer: MongoMemoryServer | null = null;
+let mongoServer: any = null;
 
 export const connectTestDb = async () => {
   if (process.env.TEST_MONGODB_URI) {
     await mongoose.connect(process.env.TEST_MONGODB_URI);
   } else {
     // Pin version to make it deterministic. Network conditions may still block download.
-    process.env.MONGOMS_VERSION = '6.0.12';
-    mongoServer = await MongoMemoryServer.create();
+// Dynamically require after env setup
+    const { MongoMemoryServer } = require('mongodb-memory-server');
+    mongoServer = await MongoMemoryServer.create({ binary: { skipMD5: true } });
     await mongoose.connect(mongoServer.getUri());
   }
 };

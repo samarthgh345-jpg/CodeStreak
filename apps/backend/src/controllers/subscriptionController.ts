@@ -29,6 +29,7 @@ export async function getSubscription(req: Request, res: Response, next: NextFun
             currency: config.currency,
           },
           status: sub ? sub.status : 'ACTIVE', // Default ACTIVE for free
+          provider: sub ? sub.provider : null,
           currentPeriodStart: sub?.currentPeriodStart ?? null,
           currentPeriodEnd: sub?.currentPeriodEnd ?? null,
           cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
@@ -291,6 +292,51 @@ export async function handleRazorpayWebhook(req: Request, res: Response, next: N
     }
 
     return res.status(200).json({ received: true });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * GET /api/subscription/entitlements
+ * Returns the full entitlement configuration for the authenticated user.
+ */
+export async function getEntitlements(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+    const entitlements = await EntitlementService.getUserEntitlements(userId);
+    return res.status(200).json({ success: true, data: { entitlements } });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * POST /api/subscription/cancel
+ * Schedules cancellation at period end for an ACTIVE Razorpay subscription.
+ */
+export async function cancelSubscription(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+    const sub = await Subscription.findOne({ userId, provider: 'RAZORPAY' });
+    if (!sub) {
+      return res.status(404).json({ success: false, error: { message: 'Subscription not found.' } });
+    }
+    if (sub.status !== 'ACTIVE') {
+      return res.status(400).json({ success: false, error: { message: 'Only ACTIVE subscriptions can be cancelled.' } });
+    }
+    if (!sub.providerSubscriptionId) {
+      return res.status(400).json({ success: false, error: { message: 'No provider subscription ID stored.' } });
+    }
+    const rzp = getRazorpayClient();
+    // Razorpay SDK cancels immediately; we mark cancelAtPeriodEnd = true for graceful handling
+    await rzp.subscriptions.cancel(sub.providerSubscriptionId, 1);
+    sub.cancelAtPeriodEnd = true;
+    await sub.save();
+    return res.status(200).json({
+      success: true,
+      data: { message: 'Subscription cancellation scheduled.', cancelAtPeriodEnd: true },
+    });
   } catch (error) {
     return next(error);
   }
