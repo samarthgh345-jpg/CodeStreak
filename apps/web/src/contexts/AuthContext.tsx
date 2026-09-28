@@ -13,6 +13,7 @@ interface User {
     idleTimeoutMinutes: number;
     enableTracking: boolean;
     autoSync: boolean;
+    theme: 'system' | 'light' | 'dark';
   };
 }
 
@@ -71,6 +72,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const handleUpdateUser = (newUser: User) => {
     setUser(newUser);
   };
+
+  useEffect(() => {
+    const theme = user?.preferences?.theme || 'system';
+    localStorage.setItem('codestreak.theme', theme);
+    
+    const applyTheme = () => {
+      const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    };
+
+    applyTheme();
+
+    if (theme === 'system') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const listener = () => applyTheme();
+      mediaQuery.addEventListener('change', listener);
+      return () => mediaQuery.removeEventListener('change', listener);
+    }
+  }, [user?.preferences?.theme]);
 
   return (
     <AuthContext.Provider value={{ user, token, isLoading, login: handleLogin, logout: handleLogout, updateUser: handleUpdateUser }}>

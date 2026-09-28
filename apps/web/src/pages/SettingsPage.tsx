@@ -14,6 +14,7 @@ export function SettingsPage() {
   const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState(user?.preferences?.idleTimeoutMinutes ?? 5);
   const [enableTracking, setEnableTracking] = useState(user?.preferences?.enableTracking ?? true);
   const [autoSync, setAutoSync] = useState(user?.preferences?.autoSync ?? true);
+  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(user?.preferences?.theme ?? 'system');
   
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
@@ -21,7 +22,8 @@ export function SettingsPage() {
   const hasChanges = strictStreakMode !== (user?.preferences?.strictStreakMode ?? false) ||
                      idleTimeoutMinutes !== (user?.preferences?.idleTimeoutMinutes ?? 5) ||
                      enableTracking !== (user?.preferences?.enableTracking ?? true) ||
-                     autoSync !== (user?.preferences?.autoSync ?? true);
+                     autoSync !== (user?.preferences?.autoSync ?? true) ||
+                     theme !== (user?.preferences?.theme ?? 'system');
 
   const isGoogleLinked = user?.authProvider === 'google' || user?.authProvider === 'both' || !!user?.googleId;
 
@@ -29,7 +31,7 @@ export function SettingsPage() {
     setIsSaving(true);
     setSaveMessage(null);
     try {
-      const res = await updatePreferences({ strictStreakMode, idleTimeoutMinutes, enableTracking, autoSync });
+      const res = await updatePreferences({ strictStreakMode, idleTimeoutMinutes, enableTracking, autoSync, theme });
       if (res.success && res.data?.preferences) {
         setSaveMessage({ type: 'success', text: 'Settings saved successfully.' });
         if (user) {
@@ -82,9 +84,8 @@ export function SettingsPage() {
             <button className="flex items-center gap-3 px-3 py-2.5 bg-primary/10 text-primary font-medium rounded-lg text-sm transition-colors">
               <User size={16} /> Account
             </button>
-            <button className="flex items-center justify-between px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
-              <div className="flex items-center gap-3"><Monitor size={16} /> Appearance</div>
-              <span className="text-[10px] uppercase bg-surface px-1.5 py-0.5 rounded">Soon</span>
+            <button className="flex items-center gap-3 px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
+              <Monitor size={16} /> Appearance
             </button>
             <button className="flex items-center justify-between px-3 py-2.5 text-textMuted opacity-70 cursor-not-allowed rounded-lg text-sm transition-colors">
               <div className="flex items-center gap-3"><MonitorPlay size={16} /> Tracking</div>
@@ -165,6 +166,34 @@ export function SettingsPage() {
               <p className="text-xs text-textMuted pt-2">
                 * Profile editing is currently managed by your authentication provider.
               </p>
+            </div>
+          </div>
+
+          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-border bg-background/50">
+              <h3 className="font-semibold text-text">Appearance</h3>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="flex flex-col gap-4">
+                <div>
+                  <h4 className="font-medium text-text text-sm">Theme</h4>
+                  <p className="text-xs text-textMuted mt-1">Select your preferred color scheme.</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="theme" value="system" checked={theme === 'system'} onChange={() => setTheme('system')} className="w-4 h-4 text-primary focus:ring-primary border-border bg-background" />
+                    <span className="text-sm text-text font-medium">System</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="theme" value="light" checked={theme === 'light'} onChange={() => setTheme('light')} className="w-4 h-4 text-primary focus:ring-primary border-border bg-background" />
+                    <span className="text-sm text-text font-medium">Light</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="theme" value="dark" checked={theme === 'dark'} onChange={() => setTheme('dark')} className="w-4 h-4 text-primary focus:ring-primary border-border bg-background" />
+                    <span className="text-sm text-text font-medium">Dark</span>
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
 

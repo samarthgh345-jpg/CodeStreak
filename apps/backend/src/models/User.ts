@@ -22,6 +22,7 @@ export interface IUser extends Document {
     idleTimeoutMinutes: 5 | 10 | 15;
     enableTracking: boolean;
     autoSync: boolean;
+    theme: 'system' | 'light' | 'dark';
   };
   createdAt: Date;
   updatedAt: Date;
@@ -84,6 +85,7 @@ const userSchema = new Schema<IUser>(
       idleTimeoutMinutes: { type: Number, enum: [5, 10, 15], default: 5 },
       enableTracking: { type: Boolean, default: true },
       autoSync: { type: Boolean, default: true },
+      theme: { type: String, enum: ['system', 'light', 'dark'], default: 'system' },
     },
   },
   {

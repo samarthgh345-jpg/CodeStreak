@@ -58,6 +58,7 @@ export const preferencesSchema = z.object({
   idleTimeoutMinutes: z.union([z.literal(5), z.literal(10), z.literal(15)]).optional(),
   enableTracking: z.boolean().optional(),
   autoSync: z.boolean().optional(),
+  theme: z.enum(['system', 'light', 'dark']).optional(),
 }).strict('Unknown preference field provided');
 
 export type PreferencesInput = z.infer<typeof preferencesSchema>;

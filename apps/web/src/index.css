@@ -22,6 +22,15 @@
     background-color: var(--color-background);
     color: var(--color-text);
   }
+
+  .dark {
+    --color-background: #020617; /* slate-950 */
+    --color-surface: #0f172a; /* slate-900 */
+    --color-surface-hover: #1e293b; /* slate-800 */
+    --color-border: #1e293b; /* slate-800 */
+    --color-text: #f8fafc; /* slate-50 */
+    --color-text-muted: #94a3b8; /* slate-400 */
+  }
 }
 
 /* Heatmap Colors */
