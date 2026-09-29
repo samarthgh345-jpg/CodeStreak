@@ -9,6 +9,9 @@ import { User } from '../models/User';
 import { getRazorpayClient } from '../services/razorpayService';
 import crypto from 'crypto';
 
+// Safe fields to expose in payment history responses
+const PAYMENT_SAFE_FIELDS = 'providerPaymentId amount currency status paidAt createdAt';
+
 export async function getSubscription(req: Request, res: Response, next: NextFunction) {
   try {
     const { userId } = req.user!;
@@ -219,19 +222,32 @@ export async function handleRazorpayWebhook(req: Request, res: Response, next: N
         const subData = event.payload.subscription?.entity;
         if (!subData) break;
         const subId = subData.id;
-        
+
         const sub = await Subscription.findOne({ providerSubscriptionId: subId });
         if (sub) {
-          if (event.event === 'subscription.activated' || event.event === 'subscription.charged' || event.event === 'subscription.authenticated') {
-            sub.status = 'ACTIVE';
+          if (
+            event.event === 'subscription.activated' ||
+            event.event === 'subscription.charged' ||
+            event.event === 'subscription.authenticated'
+          ) {
+            // Only update status if not already ACTIVE — avoids resetting cancelAtPeriodEnd
+            // or other local state changes caused by a duplicate/replay event.
+            if (sub.status !== 'ACTIVE') {
+              sub.status = 'ACTIVE';
+            }
+            // cancelAtPeriodEnd must NOT be reset here — it is managed only by
+            // explicit cancel/resume controller actions.
           } else if (event.event === 'subscription.cancelled') {
             sub.status = 'CANCELLED';
+            // Actual provider-side cancellation: clear the scheduled flag
+            sub.cancelAtPeriodEnd = false;
           } else if (event.event === 'subscription.halted') {
-            sub.status = 'HALTED';
+            if (sub.status !== 'HALTED') sub.status = 'HALTED';
           } else if (event.event === 'subscription.completed') {
-            sub.status = 'COMPLETED';
+            if (sub.status !== 'COMPLETED') sub.status = 'COMPLETED';
           } else if (event.event === 'subscription.pending') {
-            sub.status = 'TRIALING'; // Map pending to TRIALING
+            // Map Razorpay pending → TRIALING (waiting for auth/first charge)
+            if (sub.status !== 'TRIALING') sub.status = 'TRIALING';
           }
 
           if (subData.current_start) {
@@ -246,6 +262,7 @@ export async function handleRazorpayWebhook(req: Request, res: Response, next: N
         if (event.event === 'subscription.charged') {
           const paymentData = event.payload.payment?.entity;
           if (paymentData && sub) {
+            // Idempotent: skip if we already recorded this payment
             const existingPayment = await Payment.findOne({ providerPaymentId: paymentData.id });
             if (!existingPayment) {
               await Payment.create({
@@ -257,21 +274,49 @@ export async function handleRazorpayWebhook(req: Request, res: Response, next: N
                 currency: paymentData.currency,
                 status: 'SUCCESS',
                 paidAt: new Date(paymentData.created_at * 1000),
-                metadata: paymentData,
+                // Store only non-sensitive payment entity fields
+                metadata: {
+                  id: paymentData.id,
+                  order_id: paymentData.order_id,
+                  method: paymentData.method,
+                  bank: paymentData.bank,
+                  wallet: paymentData.wallet,
+                },
               });
             }
           }
         }
         break;
       }
-      
+
+      case 'subscription.updated': {
+        // Fired after a plan-change is applied by Razorpay.
+        // Update local plan to match the provider record.
+        const subData = event.payload.subscription?.entity;
+        if (!subData) break;
+        const sub = await Subscription.findOne({ providerSubscriptionId: subData.id });
+        if (sub && subData.plan_id) {
+          // Map Razorpay plan_id back to our PlanId
+          const planEntry = (Object.values(PLANS) as any[]).find(
+            (p: any) => p.razorpayPlanId && p.razorpayPlanId === subData.plan_id
+          ) as any;
+          if (planEntry) {
+            sub.plan = planEntry.id as PlanId;
+            await sub.save();
+          }
+        }
+        break;
+      }
+
       case 'payment.failed': {
         const paymentData = event.payload.payment?.entity;
         if (paymentData) {
+          // Idempotent: skip if we already recorded this failed payment
           const existingPayment = await Payment.findOne({ providerPaymentId: paymentData.id });
           if (!existingPayment) {
             const sub = await Subscription.findOne({ providerCustomerId: paymentData.customer_id }).sort({ createdAt: -1 });
             if (sub) {
+              // A failed payment does NOT activate the subscription
               await Payment.create({
                 userId: sub.userId,
                 subscriptionId: sub._id,
@@ -280,7 +325,13 @@ export async function handleRazorpayWebhook(req: Request, res: Response, next: N
                 amount: paymentData.amount / 100,
                 currency: paymentData.currency,
                 status: 'FAILED',
-                metadata: paymentData,
+                metadata: {
+                  id: paymentData.id,
+                  order_id: paymentData.order_id,
+                  method: paymentData.method,
+                  error_code: paymentData.error_code,
+                  error_description: paymentData.error_description,
+                },
               });
             }
           }
@@ -375,3 +426,106 @@ export async function resumeCancellation(req: Request, res: Response, next: Next
   }
 }
 
+/**
+ * GET /api/subscription/payments
+ * Returns the authenticated user's payment history with pagination.
+ * Safe fields only — never exposes Razorpay credentials or signatures.
+ */
+export async function getPaymentHistory(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
+    const skip = (page - 1) * limit;
+
+    const [payments, total] = await Promise.all([
+      Payment.find({ userId })
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .select(PAYMENT_SAFE_FIELDS),
+      Payment.countDocuments({ userId }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        payments,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit) || 1,
+        },
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+const changePlanSchema = z.object({
+  plan: z.enum(['DEVELOPER', 'PRO', 'BUILDER']),
+});
+
+/**
+ * POST /api/subscription/change-plan
+ * Schedules a plan change via Razorpay subscriptions.update().
+ * The plan does NOT activate locally until confirmed by a subscription.updated webhook.
+ */
+export async function changePlan(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+
+    const parsed = changePlanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ success: false, error: { message: 'Invalid plan selected.' } });
+    }
+
+    const { plan } = parsed.data;
+    // Validate plan exists in our config
+    const planConfig = PLANS[plan as PlanId];
+    if (!planConfig) {
+      return res.status(400).json({ success: false, error: { message: 'Invalid plan selected.' } });
+    }
+
+    // Look up the Razorpay plan ID from env at request time (not at module load)
+    // so that test env vars and runtime changes are respected.
+    const razorpayPlanIdKey = `RAZORPAY_${plan}_PLAN_ID` as keyof NodeJS.ProcessEnv;
+    const razorpayPlanId = process.env[razorpayPlanIdKey] || planConfig.razorpayPlanId;
+    if (!razorpayPlanId) {
+      return res.status(400).json({ success: false, error: { message: 'This plan is currently unavailable for purchase.' } });
+    }
+
+    const sub = await Subscription.findOne({ userId, provider: 'RAZORPAY', status: 'ACTIVE' });
+    if (!sub) {
+      return res.status(400).json({ success: false, error: { message: 'No active Razorpay subscription found. Please subscribe first.' } });
+    }
+    if (!sub.providerSubscriptionId) {
+      return res.status(400).json({ success: false, error: { message: 'No provider subscription ID stored.' } });
+    }
+    if (sub.plan === plan) {
+      return res.status(200).json({ success: true, data: { message: 'Already on this plan.', plan } });
+    }
+
+    const rzp = getRazorpayClient();
+    // SDK: rzp.subscriptions.update(subscriptionId, { plan_id, ... })
+    // This schedules the plan change at next billing cycle on Razorpay's side.
+    // The local subscription plan is NOT updated here — it will be updated
+    // when the subscription.updated webhook is received.
+    await (rzp.subscriptions as any).update(sub.providerSubscriptionId, {
+      plan_id: razorpayPlanId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        message: 'Plan change scheduled. Your plan will update at the next billing cycle.',
+        scheduledPlan: plan,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}

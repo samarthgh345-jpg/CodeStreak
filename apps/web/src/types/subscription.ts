@@ -1,5 +1,6 @@
 export type PlanId = 'FREE' | 'DEVELOPER' | 'PRO' | 'BUILDER';
 export type SubscriptionStatus = 'ACTIVE' | 'TRIALING' | 'PAST_DUE' | 'CANCELLED' | 'HALTED' | 'COMPLETED';
+export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
 
 export interface Entitlements {
   sourceLimit: number;
@@ -34,4 +35,21 @@ export interface Subscription {
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   entitlements: Entitlements;
+}
+
+export interface Payment {
+  _id: string;
+  providerPaymentId?: string;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  paidAt?: string;
+  createdAt: string;
+}
+
+export interface PaymentPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
 }

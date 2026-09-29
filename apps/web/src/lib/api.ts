@@ -138,3 +138,34 @@ export async function createRazorpaySubscription(plan: string) {
     body: JSON.stringify({ plan }),
   });
 }
+
+// Cancel the user's active subscription (schedules cancellation at period end)
+export async function cancelSubscription() {
+  return apiFetch('/api/subscription/cancel', {
+    method: 'POST',
+  });
+}
+
+// Resume a scheduled cancellation
+export async function resumeSubscription() {
+  return apiFetch('/api/subscription/resume', {
+    method: 'POST',
+  });
+}
+
+// Get payment history with pagination
+export async function getPaymentHistory(params?: { page?: number; limit?: number }) {
+  const urlParams = new URLSearchParams();
+  if (params?.page) urlParams.append('page', params.page.toString());
+  if (params?.limit) urlParams.append('limit', params.limit.toString());
+  const query = urlParams.toString();
+  const endpoint = query ? `/api/subscription/payments?${query}` : '/api/subscription/payments';
+  return apiFetch(endpoint);
+}
+
+export async function changePlan(planId: string) {
+  return apiFetch('/api/subscription/change-plan', {
+    method: 'POST',
+    body: JSON.stringify({ planId }),
+  });
+}

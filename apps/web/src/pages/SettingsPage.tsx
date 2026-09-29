@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
-import { User, Shield, Monitor, MonitorPlay, Save, CreditCard, Check } from 'lucide-react';
+import { User, Shield, Monitor, MonitorPlay, Save, CreditCard, Check, Clock } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useRazorpay } from 'react-razorpay';
-import { linkGoogleAccount, updatePreferences, changePassword, updateProfile, getSubscription, getSubscriptionPlans, createRazorpaySubscription } from '../lib/api';
-import type { Subscription, PlanConfig } from '../types/subscription';
+import { linkGoogleAccount, updatePreferences, changePassword, updateProfile, getSubscription, getSubscriptionPlans, createRazorpaySubscription, cancelSubscription, resumeSubscription, getPaymentHistory, changePlan } from '../lib/api';
+import type { Subscription, PlanConfig, Payment, PaymentPagination } from '../types/subscription';
 
 export function SettingsPage() {
   const { user, updateUser } = useAuth();
@@ -18,7 +18,7 @@ export function SettingsPage() {
   const [enableTracking, setEnableTracking] = useState(user?.preferences?.enableTracking ?? true);
   const [autoSync, setAutoSync] = useState(user?.preferences?.autoSync ?? true);
   const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(user?.preferences?.theme ?? 'system');
-  
+
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
 
@@ -38,6 +38,12 @@ export function SettingsPage() {
   const [loadingBilling, setLoadingBilling] = useState(false);
   const [checkoutLoadingId, setCheckoutLoadingId] = useState<string | null>(null);
   const [billingMessage, setBillingMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [paymentPagination, setPaymentPagination] = useState<PaymentPagination | null>(null);
+  const [loadingPayments, setLoadingPayments] = useState(false);
+  const [paymentPage, setPaymentPage] = useState(1);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const { Razorpay } = useRazorpay();
 
   const hasChanges = strictStreakMode !== (user?.preferences?.strictStreakMode ?? false) ||
@@ -68,11 +74,6 @@ export function SettingsPage() {
     }
   };
 
-  useEffect(() => {
-    if (activeSection === 'billing') {
-      refreshSubscription();
-    }
-  }, [activeSection]);
 
   const refreshSubscription = () => {
     setLoadingBilling(true);
@@ -86,6 +87,30 @@ export function SettingsPage() {
       })
       .finally(() => setLoadingBilling(false));
   };
+
+  const fetchPayments = (page: number) => {
+    setLoadingPayments(true);
+    setPaymentError(null);
+    getPaymentHistory({ page, limit: 10 })
+      .then((res) => {
+        if (res.success) {
+          setPayments(res.data.payments);
+          setPaymentPagination(res.data.pagination);
+        } else {
+          setPaymentError('Failed to load payment history.');
+        }
+      })
+      .catch(() => setPaymentError('Failed to load payment history.'))
+      .finally(() => setLoadingPayments(false));
+  };
+
+  useEffect(() => {
+    if (activeSection === 'billing') {
+      refreshSubscription();
+      fetchPayments(1);
+      setPaymentPage(1);
+    }
+  }, [activeSection]);
 
   const handleSubscribe = async (planId: string) => {
     if (!Razorpay) {
@@ -136,6 +161,72 @@ export function SettingsPage() {
     }
   };
 
+  const handleChangePlan = async (planId: string) => {
+    setCheckoutLoadingId(planId);
+    setBillingMessage(null);
+
+    try {
+      const res = await changePlan(planId);
+
+      if (!res.success) {
+        throw new Error(res.error?.message || 'Failed to change plan.');
+      }
+
+      setBillingMessage({
+        type: 'success',
+        text: res.data?.message ||
+          'Plan change requested. Your plan will update after payment provider confirmation.',
+      });
+
+      // Refresh subscription/payment information.
+      refreshSubscription();
+      fetchPayments(1);
+    } catch (err: any) {
+      setBillingMessage({
+        type: 'error',
+        text:
+          err?.data?.error?.message ||
+          err?.message ||
+          'Failed to change plan. Please try again.',
+      });
+    } finally {
+      setCheckoutLoadingId(null);
+    }
+  };
+
+  // Cancel the active subscription (schedules cancellation at period end)
+  const handleCancel = async () => {
+    setBillingMessage(null);
+    try {
+      const res = await cancelSubscription();
+      if (res.success) {
+        setBillingMessage({ type: 'success', text: res.data?.message || 'Subscription cancellation scheduled.' });
+      } else {
+        setBillingMessage({ type: 'error', text: res.error?.message || 'Failed to cancel subscription.' });
+      }
+      // Refresh subscription data to reflect changes
+      refreshSubscription();
+    } catch (err: any) {
+      setBillingMessage({ type: 'error', text: err.data?.error?.message || err.message || 'Network error.' });
+    }
+  };
+
+  const handleResume = async () => {
+    setBillingMessage(null);
+    try {
+      const res = await resumeSubscription();
+      if (res.success) {
+        setBillingMessage({ type: 'success', text: res.data?.message || 'Cancellation resumed.' });
+      } else {
+        setBillingMessage({ type: 'error', text: res.error?.message || 'Failed to resume subscription.' });
+      }
+      refreshSubscription();
+    } catch (err: any) {
+      setBillingMessage({ type: 'error', text: err.data?.error?.message || err.message || 'Network error.' });
+    }
+  };
+
+
   const handleGoogleSuccess = async (credentialResponse: any) => {
     if (!credentialResponse.credential) return;
     setLinkError(null);
@@ -169,7 +260,7 @@ export function SettingsPage() {
       setPasswordMessage({ type: 'error', text: 'New password must be at least 8 characters.' });
       return;
     }
-    
+
     setIsChangingPassword(true);
     setPasswordMessage(null);
     try {
@@ -276,13 +367,13 @@ export function SettingsPage() {
                   </div>
                   <div className="flex flex-col gap-2">
                     <div className="flex gap-2">
-                      <button 
+                      <button
                         onClick={() => { setPhotoUrlInput(user?.profileImageUrl || ''); setShowPhotoModal(true); }}
                         className="px-3 py-1.5 bg-primary/10 text-primary font-medium rounded-lg text-sm hover:bg-primary/20 transition-colors"
                       >
                         Change photo
                       </button>
-                      <button 
+                      <button
                         onClick={handleRemovePhoto}
                         disabled={!user?.profileImageUrl || isSavingPhoto}
                         className={`px-3 py-1.5 text-red-500 font-medium rounded-lg text-sm border border-red-500/20 transition-colors ${(!user?.profileImageUrl || isSavingPhoto) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-500/10'}`}
@@ -494,7 +585,7 @@ export function SettingsPage() {
                 <h4 className="font-medium text-text text-sm">Password</h4>
                 <p className="text-xs text-textMuted mt-1">Change your CodeStreak account password.</p>
               </div>
-              
+
               {user?.authProvider === 'google' ? (
                 <div className="bg-blue-500/10 text-blue-500 p-4 rounded-lg border border-blue-500/20 text-sm">
                   Your account currently uses Google authentication and does not have a CodeStreak password to change.
@@ -564,24 +655,64 @@ export function SettingsPage() {
               ) : (
                 <div className="space-y-8">
                   {subscription && (
-                    <div className="bg-background border border-border p-5 rounded-lg flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-textMuted mb-1">Current Plan</p>
-                        <div className="flex items-center gap-3">
-                          <h4 className="text-xl font-bold text-text">{subscription.plan.name}</h4>
-                          <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-green-500/10 text-green-500 uppercase border border-green-500/20">
-                            {subscription.status}
-                          </span>
+                    <div className="bg-background border border-border p-5 rounded-lg space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-textMuted mb-1">Current Plan</p>
+                          <div className="flex items-center gap-3 flex-wrap">
+                            <h4 className="text-xl font-bold text-text">{subscription.plan.name}</h4>
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-medium uppercase border ${
+                              subscription.status === 'ACTIVE'
+                                ? 'bg-green-500/10 text-green-500 border-green-500/20'
+                                : subscription.status === 'TRIALING'
+                                ? 'bg-blue-500/10 text-blue-500 border-blue-500/20'
+                                : subscription.status === 'CANCELLED' || subscription.status === 'HALTED'
+                                ? 'bg-red-500/10 text-red-500 border-red-500/20'
+                                : 'bg-surface text-textMuted border-border'
+                            }`}>
+                              {subscription.status}
+                            </span>
+                            {subscription.cancelAtPeriodEnd && (
+                              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-amber-500/10 text-amber-500 border border-amber-500/20 uppercase">
+                                Cancels at period end
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-textMuted mt-1">₹{subscription.plan.price}/month</p>
                         </div>
-                        <p className="text-sm text-textMuted mt-1">₹{subscription.plan.price}/month</p>
+                        <div className="text-right text-sm text-textMuted space-y-1">
+                          <p>Source limit: {subscription.entitlements.sourceLimit}</p>
+                          <p>History: {subscription.entitlements.historyDays === null ? 'Unlimited' : `${subscription.entitlements.historyDays} days`}</p>
+                          {subscription.currentPeriodEnd && (
+                            <p className="flex items-center gap-1 justify-end">
+                              <Clock size={12} />
+                              Renews {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-right text-sm text-textMuted">
-                        <p>Source limit: {subscription.entitlements.sourceLimit}</p>
-                        <p>History: {subscription.entitlements.historyDays === null ? 'Unlimited' : `${subscription.entitlements.historyDays} days`}</p>
+                      <div className="flex gap-2 flex-wrap">
+                        {subscription.status === 'ACTIVE' && subscription.plan.id !== 'FREE' && !subscription.cancelAtPeriodEnd && (
+                          <button
+                            onClick={() => setShowCancelModal(true)}
+                            disabled={loadingBilling}
+                            className="px-3 py-1.5 text-sm bg-red-500/10 text-red-500 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition-colors"
+                          >
+                            Cancel Subscription
+                          </button>
+                        )}
+                        {subscription.cancelAtPeriodEnd && (
+                          <button
+                            onClick={handleResume}
+                            disabled={loadingBilling}
+                            className="px-3 py-1.5 text-sm bg-primary/10 text-primary border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors"
+                          >
+                            Resume Subscription
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
-
                   <div>
                     <h4 className="font-medium text-text text-sm mb-4">Available Plans</h4>
                     {billingMessage && (
@@ -611,31 +742,134 @@ export function SettingsPage() {
                               {p.features.jsonExport && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> JSON export</p>}
                               {p.features.advancedInsights && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> Advanced insights</p>}
                               {p.features.customIntegrations && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> Custom integrations</p>}
-                              {p.features.apiWebhooks && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> API & Webhooks</p>}
+                              {p.features.apiWebhooks && <p className="flex items-center gap-2"><Check size={14} className="text-primary" /> API &amp; Webhooks</p>}
                             </div>
-                            <button
-                              disabled={isCurrent || p.id === 'FREE' || checkoutLoadingId !== null}
-                              onClick={() => handleSubscribe(p.id)}
-                              className={`w-full py-2 rounded-lg text-sm font-medium transition-colors ${
-                                isCurrent
-                                  ? 'bg-surface border border-border text-textMuted cursor-default'
+                            {(() => {
+                              const hasActivePaidSubscription = subscription?.status === 'ACTIVE' && subscription?.plan.id !== 'FREE';
+                              const isCancellationScheduled = subscription?.cancelAtPeriodEnd === true;
+                              const isDisabled = isCurrent || p.id === 'FREE' || checkoutLoadingId !== null || (hasActivePaidSubscription && isCancellationScheduled);
+
+                              const handleButtonClick = () => {
+                                if (hasActivePaidSubscription && p.id !== 'FREE') {
+                                  handleChangePlan(p.id);
+                                } else {
+                                  handleSubscribe(p.id);
+                                }
+                              };
+
+                              const buttonText = checkoutLoadingId === p.id
+                                ? 'Loading...'
+                                : isCurrent
+                                  ? 'Current Plan'
                                   : p.id === 'FREE'
-                                  ? 'bg-surface border border-border text-textMuted cursor-default'
-                                  : 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20'
-                              } ${(checkoutLoadingId && checkoutLoadingId !== p.id) ? 'opacity-50' : ''}`}
-                            >
-                              {checkoutLoadingId === p.id ? 'Loading...' : isCurrent ? 'Current Plan' : (p.id === 'FREE' ? 'Default' : 'Subscribe')}
-                            </button>
+                                    ? 'Default'
+                                    : hasActivePaidSubscription
+                                      ? 'Change Plan'
+                                      : 'Subscribe';
+
+                              const buttonStyle = isCurrent || p.id === 'FREE' || (hasActivePaidSubscription && isCancellationScheduled)
+                                ? 'bg-surface border border-border text-textMuted cursor-default'
+                                : 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20';
+
+                              return (
+                                <button
+                                  disabled={isDisabled}
+                                  onClick={handleButtonClick}
+                                  className={`w-full py-2 rounded-lg text-sm font-medium transition-colors ${buttonStyle} ${(checkoutLoadingId && checkoutLoadingId !== p.id) ? 'opacity-50' : ''}`}
+                                >
+                                  {buttonText}
+                                </button>
+                              );
+                            })()}
                           </div>
                         );
                       })}
                     </div>
                   </div>
+
+                  {/* Payment History */}
+                  <div>
+                    <h4 className="font-medium text-text text-sm mb-4">Payment History</h4>
+                    {loadingPayments ? (
+                      <div className="py-6 text-center text-textMuted animate-pulse">Loading payments...</div>
+                    ) : paymentError ? (
+                      <div className="p-3 rounded-lg text-sm border bg-red-500/10 text-red-500 border-red-500/20">{paymentError}</div>
+                    ) : payments.length === 0 ? (
+                      <div className="py-6 text-center text-textMuted text-sm border border-border rounded-lg">No payments yet.</div>
+                    ) : (
+                      <div className="space-y-2">
+                        {payments.map((p) => (
+                          <div key={p._id} className="flex items-center justify-between bg-background border border-border rounded-lg px-4 py-3">
+                            <div className="flex items-center gap-3">
+                              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                p.status === 'SUCCESS' ? 'bg-green-500' :
+                                p.status === 'FAILED' ? 'bg-red-500' :
+                                p.status === 'REFUNDED' ? 'bg-amber-500' : 'bg-textMuted'
+                              }`} />
+                              <div>
+                                <p className="text-sm font-medium text-text">
+                                  ₹{p.amount.toFixed(2)} <span className="text-textMuted font-normal">{p.currency}</span>
+                                </p>
+                                {p.providerPaymentId && (
+                                  <p className="text-xs text-textMuted font-mono">{p.providerPaymentId}</p>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <span className={`text-xs font-medium uppercase px-2 py-0.5 rounded border ${
+                                p.status === 'SUCCESS' ? 'bg-green-500/10 text-green-500 border-green-500/20' :
+                                p.status === 'FAILED' ? 'bg-red-500/10 text-red-500 border-red-500/20' :
+                                p.status === 'REFUNDED' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
+                                'bg-surface text-textMuted border-border'
+                              }`}>{p.status}</span>
+                              <p className="text-xs text-textMuted mt-1">
+                                {new Date(p.paidAt || p.createdAt).toLocaleDateString()}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                        {paymentPagination && paymentPagination.totalPages > 1 && (
+                          <div className="flex items-center justify-between pt-2">
+                            <button
+                              disabled={paymentPage <= 1 || loadingPayments}
+                              onClick={() => { const p = paymentPage - 1; setPaymentPage(p); fetchPayments(p); }}
+                              className="px-3 py-1.5 text-sm bg-surface border border-border rounded-lg text-textMuted hover:bg-background disabled:opacity-40 transition-colors"
+                            >
+                              Previous
+                            </button>
+                            <span className="text-sm text-textMuted">
+                              Page {paymentPage} of {paymentPagination.totalPages}
+                            </span>
+                            <button
+                              disabled={paymentPage >= paymentPagination.totalPages || loadingPayments}
+                              onClick={() => { const p = paymentPage + 1; setPaymentPage(p); fetchPayments(p); }}
+                              className="px-3 py-1.5 text-sm bg-surface border border-border rounded-lg text-textMuted hover:bg-background disabled:opacity-40 transition-colors"
+                            >
+                              Next
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                 </div>
               )}
             </div>
           </div>
           )}
+{showCancelModal && (
+  <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
+    <div className="bg-surface rounded-lg p-6 max-w-md w-full">
+      <h3 className="font-medium text-lg mb-4">Confirm Cancellation</h3>
+      <p className="mb-4">Are you sure you want to cancel your subscription? You will retain access until the end of the current billing cycle.</p>
+      <div className="flex justify-end space-x-3">
+        <button onClick={() => setShowCancelModal(false)} className="px-4 py-2 bg-gray-200 text-gray-800 rounded">Back</button>
+        <button onClick={async () => { await handleCancel(); setShowCancelModal(false); }} disabled={loadingBilling} className="px-4 py-2 bg-red-500 text-white rounded">Confirm Cancel</button>
+      </div>
+    </div>
+  </div>
+)}
 
           <div className="flex items-center justify-between">
             <div>
