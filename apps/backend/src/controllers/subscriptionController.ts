@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import { z } from 'zod';
 import { EntitlementService } from '../services/entitlementService';
+import { z } from 'zod';
+
 import { PLANS, PlanId } from '../config/plans';
 import { Subscription } from '../models/Subscription';
 import { Payment } from '../models/Payment';
@@ -15,8 +16,9 @@ export async function getSubscription(req: Request, res: Response, next: NextFun
     let sub = await Subscription.findOne({ userId });
     
     // If no subscription exists, we treat them as FREE dynamically.
-    const planId = sub && sub.status === 'ACTIVE' ? sub.plan : 'FREE';
+    const planId = sub?.plan ?? 'FREE';
     const config = EntitlementService.getPlanConfig(planId);
+    const entitlements = await EntitlementService.getUserEntitlements(userId);
 
     return res.status(200).json({
       success: true,
@@ -34,9 +36,9 @@ export async function getSubscription(req: Request, res: Response, next: NextFun
           currentPeriodEnd: sub?.currentPeriodEnd ?? null,
           cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
           entitlements: {
-            sourceLimit: config.sourceLimit,
-            historyDays: config.historyDays,
-            ...config.features,
+            sourceLimit: entitlements.sourceLimit,
+            historyDays: entitlements.historyDays,
+            ...entitlements.features,
           },
         },
       },
@@ -328,9 +330,14 @@ export async function cancelSubscription(req: Request, res: Response, next: Next
     if (!sub.providerSubscriptionId) {
       return res.status(400).json({ success: false, error: { message: 'No provider subscription ID stored.' } });
     }
+    // Idempotent: if cancellation already scheduled, return success
+    if (sub.cancelAtPeriodEnd) {
+      return res.status(200).json({ success: true, data: { message: 'Cancellation already scheduled.', cancelAtPeriodEnd: true } });
+    }
     const rzp = getRazorpayClient();
     // Razorpay SDK cancels immediately; we mark cancelAtPeriodEnd = true for graceful handling
-    await rzp.subscriptions.cancel(sub.providerSubscriptionId, 1);
+    // End‑of‑cycle cancellation with proper SDK signature
+    await rzp.subscriptions.cancel(sub.providerSubscriptionId!, 1);
     sub.cancelAtPeriodEnd = true;
     await sub.save();
     return res.status(200).json({
@@ -341,3 +348,30 @@ export async function cancelSubscription(req: Request, res: Response, next: Next
     return next(error);
   }
 }
+export async function resumeCancellation(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { userId } = req.user!;
+    const sub = await Subscription.findOne({ userId, provider: 'RAZORPAY' });
+    if (!sub) {
+      return res.status(404).json({ success: false, error: { message: 'Subscription not found.' } });
+    }
+    if (!sub.cancelAtPeriodEnd) {
+      // No pending cancellation, return success without contacting provider
+      return res.status(200).json({ success: true, data: { message: 'No pending cancellation.', cancelAtPeriodEnd: false } });
+    }
+    const rzp = getRazorpayClient();
+    // Ensure provider subscription ID exists
+    if (!sub.providerSubscriptionId) {
+      return res.status(400).json({ success: false, error: { message: 'No provider subscription ID stored.' } });
+    }
+    // Attempt to clear pending cancellation via Razorpay (if supported)
+    await rzp.subscriptions.cancel(sub.providerSubscriptionId!, 0);
+    // If Razorpay succeeds, clear the flag locally
+    sub.cancelAtPeriodEnd = false;
+    await sub.save();
+    return res.status(200).json({ success: true, data: { message: 'Cancellation resumed.', cancelAtPeriodEnd: false } });
+  } catch (error) {
+    return next(error);
+  }
+}
+

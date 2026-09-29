@@ -541,4 +541,161 @@ describe('Razorpay Webhook (Test Mode)', () => {
       
     expect(res.status).toBe(200);
   });
+// ----------------------------------------------------------
+// Cancellation and Resume Regression Tests (Phase 4.1)
+// ----------------------------------------------------------
+
+describe('Cancellation and Resume (Phase 4.1)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (getRazorpayClient as jest.Mock).mockReturnValue({
+      customers: { create: jest.fn().mockResolvedValue({ id: 'cust_test123' }) },
+      subscriptions: {
+        create: jest.fn().mockResolvedValue({ id: 'sub_test123', status: 'created' }),
+        cancel: jest.fn().mockResolvedValue({}),
+      },
+    });
+  });
+
+  it('Cancellation schedules end‑of‑cycle cancellation', async () => {
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_active123',
+    });
+    const res = await request(app)
+      .post('/api/subscription/cancel')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(res.status).toBe(200);
+    const rzp = getRazorpayClient();
+    expect(rzp.subscriptions.cancel).toHaveBeenCalledWith('sub_active123', 1);
+    const updated = await Subscription.findById(sub._id);
+    expect(updated?.cancelAtPeriodEnd).toBe(true);
+  });
+
+  it('Repeated cancellation is idempotent', async () => {
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_active123',
+      cancelAtPeriodEnd: true,
+    });
+    const res = await request(app)
+      .post('/api/subscription/cancel')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(res.status).toBe(200);
+    const rzp = getRazorpayClient();
+    expect(rzp.subscriptions.cancel).not.toHaveBeenCalled();
+    const updated = await Subscription.findById(sub._id);
+    expect(updated?.cancelAtPeriodEnd).toBe(true);
+  });
+
+  it('Cancellation provider failure does not set flag', async () => {
+    const rzpMock = {
+      customers: { create: jest.fn().mockResolvedValue({ id: 'cust_test123' }) },
+      subscriptions: {
+        create: jest.fn().mockResolvedValue({ id: 'sub_test123', status: 'created' }),
+        cancel: jest.fn().mockRejectedValue(new Error('Razorpay error')),
+      },
+    };
+    (getRazorpayClient as jest.Mock).mockReturnValue(rzpMock);
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_active123',
+    });
+    const res = await request(app)
+      .post('/api/subscription/cancel')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    const updated = await Subscription.findById(sub._id);
+    expect(updated?.cancelAtPeriodEnd).toBeFalsy();
+  });
+
+  it('Resume cancellation succeeds and clears flag', async () => {
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_active123',
+      cancelAtPeriodEnd: true,
+    });
+    const res = await request(app)
+      .post('/api/subscription/resume')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(res.status).toBe(200);
+    const rzp = getRazorpayClient();
+    expect(rzp.subscriptions.cancel).toHaveBeenCalledWith('sub_active123', 0);
+    const updated = await Subscription.findById(sub._id);
+    expect(updated?.cancelAtPeriodEnd).toBe(false);
+  });
+
+  it('Resume provider failure does not clear flag', async () => {
+    const rzpMock = {
+      customers: { create: jest.fn().mockResolvedValue({ id: 'cust_test123' }) },
+      subscriptions: {
+        create: jest.fn().mockResolvedValue({ id: 'sub_test123', status: 'created' }),
+        cancel: jest.fn().mockRejectedValue(new Error('Razorpay resume error')),
+      },
+    };
+    (getRazorpayClient as jest.Mock).mockReturnValue(rzpMock);
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_active123',
+      cancelAtPeriodEnd: true,
+    });
+    const res = await request(app)
+      .post('/api/subscription/resume')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    const updated = await Subscription.findById(sub._id);
+    expect(updated?.cancelAtPeriodEnd).toBe(true);
+  });
+
+  it('Resume with no pending cancellation returns success without provider call', async () => {
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      providerSubscriptionId: 'sub_active123',
+      cancelAtPeriodEnd: false,
+    });
+    const res = await request(app)
+      .post('/api/subscription/resume')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(res.status).toBe(200);
+    const rzp = getRazorpayClient();
+    expect(rzp.subscriptions.cancel).not.toHaveBeenCalled();
+    const updated = await Subscription.findById(sub._id);
+    expect(updated?.cancelAtPeriodEnd).toBe(false);
+  });
+
+  it('Missing providerSubscriptionId returns 400 and does not call Razorpay', async () => {
+    const sub = await Subscription.create({
+      userId,
+      plan: 'DEVELOPER',
+      status: 'ACTIVE',
+      provider: 'RAZORPAY',
+      cancelAtPeriodEnd: true,
+    });
+    const res = await request(app)
+      .post('/api/subscription/resume')
+      .set('Authorization', `Bearer ${authToken}`);
+    expect(res.status).toBe(400);
+    const rzp = getRazorpayClient();
+    expect(rzp.subscriptions.cancel).not.toHaveBeenCalled();
+  });
+});
+
 });

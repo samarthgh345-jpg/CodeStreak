@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getSubscription, getSubscriptionPlans, createRazorpayCustomer, createRazorpaySubscription, handleRazorpayWebhook, getEntitlements, cancelSubscription } from '../controllers/subscriptionController';
+import { getSubscription, getSubscriptionPlans, createRazorpayCustomer, createRazorpaySubscription, handleRazorpayWebhook, getEntitlements, cancelSubscription, resumeCancellation } from '../controllers/subscriptionController';
 import { requireAuth } from '../middleware/authMiddleware';
 import rateLimit from 'express-rate-limit';
 
@@ -19,6 +19,7 @@ router.get('/subscription', requireAuth, getSubscription);
 router.get('/subscription/plans', getSubscriptionPlans);
 router.get('/subscription/entitlements', requireAuth, getEntitlements);
 router.post('/subscription/cancel', requireAuth, authLimiter, cancelSubscription);
+router.post('/subscription/resume', requireAuth, authLimiter, resumeCancellation);
 
 // Razorpay routes (no auth for webhook)
 router.post('/subscription/razorpay/customer', requireAuth, createRazorpayCustomer);

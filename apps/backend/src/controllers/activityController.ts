@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { CodingActivity, ActivitySourceType } from '../models/CodingActivity';
 import mongoose from 'mongoose';
+import { EntitlementService } from '../services/entitlementService';
 
 export const getUnifiedActivity = async (req: Request, res: Response) => {
   try {
@@ -52,6 +53,15 @@ export const getUnifiedActivity = async (req: Request, res: Response) => {
       }
     }
 
+    // Enforce history limits based on entitlement
+    const historyDays = await EntitlementService.getHistoryDays(userId);
+    if (historyDays !== null) {
+      const maxStart = new Date(Date.now() - historyDays * 24 * 60 * 60 * 1000);
+      if (!query.startedAt) query.startedAt = {};
+      if (!query.startedAt.$gte || query.startedAt.$gte < maxStart) {
+        query.startedAt.$gte = maxStart;
+      }
+    }
     const skip = (page - 1) * limit;
 
     const [activities, total] = await Promise.all([
