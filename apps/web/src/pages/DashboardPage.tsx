@@ -5,6 +5,7 @@ import type { CodingActivity } from '../types/activity';
 import type { ProjectMetrics } from '../types/projects';
 import { formatDuration } from '../utils/format';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
+import { useDashboardSearch } from '../contexts/DashboardSearchContext';
 import { MetricCard } from '../components/dashboard/MetricCard';
 import { useAuth } from '../contexts/AuthContext';
 import { parseISO, format, formatDistanceToNow } from 'date-fns';
@@ -91,6 +92,24 @@ export function DashboardPage() {
     if (hour < 18) return 'Good afternoon';
     return 'Good evening';
   };
+
+  const { searchQuery } = useDashboardSearch();
+
+  const filteredActivities = activities.filter(activity => {
+    if (!searchQuery) return true;
+    const searchLower = searchQuery.toLowerCase();
+    return (
+      activity.title?.toLowerCase().includes(searchLower) ||
+      activity.projectName?.toLowerCase().includes(searchLower) ||
+      activity.metadata?.repositoryName?.toLowerCase().includes(searchLower)
+    );
+  });
+
+  const filteredProjects = projects.filter(project => {
+    if (!searchQuery) return true;
+    const searchLower = searchQuery.toLowerCase();
+    return project.projectName.toLowerCase().includes(searchLower);
+  });
 
   return (
     <DashboardLayout>
@@ -296,9 +315,9 @@ export function DashboardPage() {
                 <Link to="/activity" className="text-xs text-primary font-bold hover:underline px-3 py-1.5 bg-primary/10 rounded-full">View all</Link>
               </div>
               <div className="px-6 pb-6 flex-1">
-                {activities.length > 0 ? (
+                {filteredActivities.length > 0 ? (
                   <div className="space-y-4">
-                    {activities.map(activity => (
+                    {filteredActivities.map(activity => (
                       <div key={activity.id} className="flex gap-4 items-center bg-background p-3.5 rounded-2xl border border-border/30 hover:border-border transition-colors">
                          {activity.source === 'GITHUB' ? (
                             <div className="w-10 h-10 rounded-xl bg-background border border-border/60 text-text flex items-center justify-center shrink-0 shadow-sm"><GitBranch size={16} /></div>
@@ -335,9 +354,9 @@ export function DashboardPage() {
                 <Link to="/projects" className="text-xs text-primary font-bold hover:underline px-3 py-1.5 bg-primary/10 rounded-full">View all</Link>
               </div>
               <div className="px-6 pb-6 flex-1">
-                 {projects.length > 0 ? (
+                 {filteredProjects.length > 0 ? (
                   <div className="space-y-4">
-                    {projects.map(project => (
+                    {filteredProjects.map(project => (
                       <div key={project.projectKey} className="flex items-center justify-between bg-background p-3.5 rounded-2xl border border-border/30 hover:border-border transition-colors">
                         <div className="flex items-center gap-4 truncate pr-4">
                           <div className="w-10 h-10 rounded-xl bg-surface-lavender text-purple-500 flex items-center justify-center shrink-0 shadow-sm">

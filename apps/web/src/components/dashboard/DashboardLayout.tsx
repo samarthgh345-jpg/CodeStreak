@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
+import { DashboardSearchContext } from '../../contexts/DashboardSearchContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { Activity, BarChart2, LayoutDashboard, Settings, Search, Bell, Folder, Link2 } from 'lucide-react';
 
@@ -10,6 +12,7 @@ export interface DashboardLayoutProps {
 export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const [searchQuery, setSearchQuery] = useState('');
 
   const navItems = [
     { to: '/dashboard', label: 'Home', icon: LayoutDashboard },
@@ -20,8 +23,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-background flex flex-col md:flex-row text-text font-sans">
-      {/* Desktop Sidebar */}
+    <DashboardSearchContext.Provider value={{ searchQuery, setSearchQuery }}>
+      <div className="min-h-screen bg-background flex flex-col md:flex-row text-text font-sans">
+        {/* Desktop Sidebar */}
       <aside className="hidden md:flex w-64 border-r border-sidebar-border bg-sidebar-bg text-sidebar-text flex-shrink-0 flex-col">
         <div className="h-20 flex items-center px-8">
           <div className="bg-primary p-2 rounded-xl mr-3 shadow-sm shadow-primary/20">
@@ -87,6 +91,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
             <input
               type="text"
               placeholder="Search sessions, projects, problems..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="block w-full pl-11 pr-4 py-2.5 border-none bg-background rounded-full leading-5 text-text placeholder-textMuted focus:outline-none focus:ring-2 focus:ring-primary/20 sm:text-sm transition-shadow"
             />
           </div>
@@ -151,5 +157,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
       </nav>
     </div>
+    </DashboardSearchContext.Provider>
   );
 }
