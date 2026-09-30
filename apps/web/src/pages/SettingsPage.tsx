@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
 import { useAuth } from '../contexts/AuthContext';
-import { User, Shield, Monitor, MonitorPlay, Save, CreditCard, Check, Clock } from 'lucide-react';
+import { User, Shield, Monitor, MonitorPlay, Save, CreditCard, Check, Clock, Download } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useRazorpay } from 'react-razorpay';
 import { linkGoogleAccount, updatePreferences, changePassword, updateProfile, getSubscription, getSubscriptionPlans, createRazorpaySubscription, cancelSubscription, resumeSubscription, getPaymentHistory, changePlan } from '../lib/api';
@@ -11,7 +11,7 @@ export function SettingsPage() {
   const { user, updateUser } = useAuth();
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linkSuccess, setLinkSuccess] = useState<boolean>(false);
-  const [activeSection, setActiveSection] = useState<'account' | 'appearance' | 'tracking' | 'security' | 'billing'>('account');
+  const [activeSection, setActiveSection] = useState<'account' | 'appearance' | 'tracking' | 'security' | 'billing' | 'export'>('account');
 
   const [strictStreakMode, setStrictStreakMode] = useState(user?.preferences?.strictStreakMode ?? false);
   const [idleTimeoutMinutes, setIdleTimeoutMinutes] = useState(user?.preferences?.idleTimeoutMinutes ?? 5);
@@ -44,6 +44,14 @@ export function SettingsPage() {
   const [loadingPayments, setLoadingPayments] = useState(false);
   const [paymentPage, setPaymentPage] = useState(1);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+
+  const [exportFormat, setExportFormat] = useState<'json' | 'csv'>('json');
+  const [exportSource, setExportSource] = useState<'ALL' | 'VS_CODE' | 'GITHUB' | 'LEETCODE'>('ALL');
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+
   const { Razorpay } = useRazorpay();
 
   const hasChanges = strictStreakMode !== (user?.preferences?.strictStreakMode ?? false) ||
@@ -105,12 +113,63 @@ export function SettingsPage() {
   };
 
   useEffect(() => {
-    if (activeSection === 'billing') {
-      refreshSubscription();
-      fetchPayments(1);
-      setPaymentPage(1);
+    if (activeSection === 'billing' || activeSection === 'export') {
+      if (!subscription) refreshSubscription();
+      if (activeSection === 'billing') {
+        fetchPayments(1);
+        setPaymentPage(1);
+      }
     }
   }, [activeSection]);
+
+  const handleExport = async () => {
+    setIsExporting(true);
+    setExportMessage(null);
+    try {
+      const token = localStorage.getItem('codestreak.auth.token');
+      const params = new URLSearchParams({ format: exportFormat });
+      if (exportSource !== 'ALL') params.append('source', exportSource);
+      if (exportFrom) params.append('from', exportFrom);
+      if (exportTo) params.append('to', exportTo);
+
+      const url = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'}/api/export?${params.toString()}`;
+      const response = await fetch(url, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (!response.ok) {
+        let errMsg = 'Export failed.';
+        try {
+          const errData = await response.json();
+          errMsg = errData.error?.message || errMsg;
+        } catch (e) {}
+        throw new Error(errMsg);
+      }
+
+      const blob = await response.blob();
+      const contentDisposition = response.headers.get('Content-Disposition');
+      let filename = `codestreak-export-${new Date().toISOString().split('T')[0]}.${exportFormat}`;
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename="?([^"]+)"?/);
+        if (match) filename = match[1];
+      }
+
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(downloadUrl);
+
+      setExportMessage({ type: 'success', text: 'Export downloaded successfully.' });
+    } catch (err: any) {
+      setExportMessage({ type: 'error', text: err.message || 'Failed to export data.' });
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const handleSubscribe = async (planId: string) => {
     if (!Razorpay) {
@@ -339,6 +398,9 @@ export function SettingsPage() {
             </button>
             <button onClick={() => setActiveSection('billing')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'billing' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <CreditCard size={16} /> Billing
+            </button>
+            <button onClick={() => setActiveSection('export')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'export' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+              <Download size={16} /> Export
             </button>
             <button onClick={() => setActiveSection('security')} className={`flex items-center justify-between px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'security' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <div className="flex items-center gap-3"><Shield size={16} /> Security</div>
@@ -858,6 +920,66 @@ export function SettingsPage() {
             </div>
           </div>
           )}
+
+          {activeSection === 'export' && (
+          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-border bg-background/50">
+              <h3 className="font-semibold text-text">Export Data</h3>
+            </div>
+            <div className="p-6 space-y-6">
+              <div className="bg-background border border-border p-4 rounded-lg">
+                <p className="text-sm text-textMuted">
+                  Available history: <span className="font-semibold text-text">{subscription?.entitlements.historyDays === null ? 'Unlimited' : `${subscription?.entitlements.historyDays} days`}</span>
+                </p>
+                <p className="text-xs text-textMuted mt-1">
+                  Based on your current {subscription?.plan.name || 'FREE'} plan.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-textMuted mb-2">Format</label>
+                  <select value={exportFormat} onChange={(e) => setExportFormat(e.target.value as any)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text">
+                    <option value="json">JSON</option>
+                    <option value="csv">CSV</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-textMuted mb-2">Source</label>
+                  <select value={exportSource} onChange={(e) => setExportSource(e.target.value as any)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text">
+                    <option value="ALL">All Sources</option>
+                    <option value="VS_CODE">VS Code</option>
+                    <option value="GITHUB">GitHub</option>
+                    <option value="LEETCODE">LeetCode</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-textMuted mb-2">From Date (Optional)</label>
+                  <input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-textMuted mb-2">To Date (Optional)</label>
+                  <input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text" />
+                </div>
+              </div>
+
+              {exportMessage && (
+                <div className={`p-3 rounded-lg text-sm border ${exportMessage.type === 'success' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}>
+                  {exportMessage.text}
+                </div>
+              )}
+
+              <button
+                onClick={handleExport}
+                disabled={isExporting}
+                className={`w-full md:w-auto px-6 py-2.5 bg-primary text-white font-medium rounded-lg transition-opacity ${isExporting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+              >
+                {isExporting ? 'Exporting...' : 'Export Data'}
+              </button>
+            </div>
+          </div>
+          )}
+
 {showCancelModal && (
   <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
     <div className="bg-surface rounded-lg p-6 max-w-md w-full">

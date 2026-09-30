@@ -9,6 +9,7 @@ import activityRoutes from './routes/activityRoutes';
 import analyticsRoutes from './routes/analyticsRoutes';
 import projectsRoutes from './routes/projectsRoutes';
 import subscriptionRoutes from './routes/subscriptionRoutes';
+import exportRoutes from './routes/exportRoutes';
 import { notFoundHandler } from './middleware/notFound';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -45,6 +46,7 @@ app.use('/api', activityRoutes);
 app.use('/api', analyticsRoutes);
 app.use('/api/integrations', integrationRoutes);
 app.use('/api/projects', projectsRoutes);
+app.use('/api', exportRoutes);
 
 // Error Handling
 app.use(notFoundHandler);

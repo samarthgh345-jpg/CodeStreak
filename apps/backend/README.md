@@ -241,3 +241,17 @@ The following features are intentionally NOT implemented in Phase 3:
 - ❌ **HTTPS / TLS** — development server only; use a reverse proxy (nginx, Caddy) in production
 
 The backend is designed as a clean foundation for these later phases.
+
+## 11. Export API
+
+CodeStreak supports secure, user-scoped data exports via `GET /api/export`.
+
+* **Formats:** CSV and JSON
+* **Scope:** Exports are strictly scoped to the authenticated user's `userId`.
+* **History Limits:** Respects the user's current subscription entitlement (`EntitlementService`). FREE (30 days), DEVELOPER (365 days), PRO/BUILDER (unlimited).
+* **Semantics:** 
+  * VS Code coding duration is correctly preserved from `Session`.
+  * GitHub and LeetCode activity events correctly represent 0 seconds duration (duration is not fabricated).
+
+**Example:**
+`GET /api/export?format=json&from=2026-09-01&to=2026-09-30&source=VSCODE`
