@@ -52,7 +52,7 @@ export function ProjectsPage() {
 
   const getSourceIcon = (src: string) => {
     if (src === 'GITHUB') return <GitBranch size={14} className="mr-1" />;
-    if (src === 'VSCODE') return <Code2 size={14} className="mr-1" />;
+    if (src === 'VS_CODE') return <Code2 size={14} className="mr-1" />;
     return <Folder size={14} className="mr-1" />;
   };
 
@@ -109,7 +109,7 @@ export function ProjectsPage() {
               className="w-full md:w-40 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 text-text"
             >
               <option value="ALL">All Sources</option>
-              <option value="VSCODE">VS Code</option>
+              <option value="VS_CODE">VS Code</option>
               <option value="GITHUB">GitHub</option>
             </select>
           </div>
@@ -192,7 +192,7 @@ export function ProjectsPage() {
                 <div className="flex flex-wrap gap-2">
                   {project.sources.map(src => (
                     <span key={src} className="px-2 py-1 bg-background border border-border rounded text-xs font-medium flex items-center text-textMuted">
-                      {getSourceIcon(src)} {src === 'VSCODE' ? 'VS Code' : src === 'GITHUB' ? 'GitHub' : src}
+                      {getSourceIcon(src)} {src === 'VS_CODE' ? 'VS Code' : src === 'GITHUB' ? 'GitHub' : src}
                     </span>
                   ))}
                 </div>
@@ -257,7 +257,7 @@ export function ProjectsPage() {
             <Folder size={24} />
           </div>
           <h3 className="text-lg font-semibold text-text mb-2">
-            {search ? 'No projects match your search.' : source === 'GITHUB' ? 'No GitHub project activity in this period.' : source === 'VSCODE' ? 'No VS Code coding activity in this period.' : 'No projects yet.'}
+            {search ? 'No projects match your search.' : source === 'GITHUB' ? 'No GitHub project activity in this period.' : source === 'VS_CODE' ? 'No VS Code coding activity in this period.' : 'No projects yet.'}
           </h3>
           <p className="text-textMuted max-w-md mx-auto">
             {search ? 'Try adjusting your search query or date range.' : 'Start coding or connect your repositories to see your project intelligence here.'}

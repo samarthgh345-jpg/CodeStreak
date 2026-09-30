@@ -113,8 +113,9 @@ export function ActivityPage() {
               onChange={(e) => handleFilterChange(setSource, e.target.value)}
             >
               <option value="ALL">All Sources</option>
-              <option value="VSCODE">VS Code</option>
+              <option value="VS_CODE">VS Code</option>
               <option value="GITHUB">GitHub</option>
+              <option value="LEETCODE">LeetCode</option>
             </select>
           </div>
           

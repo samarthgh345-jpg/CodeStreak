@@ -1,4 +1,4 @@
-export type ProjectSource = 'VSCODE' | 'GITHUB' | 'ALL';
+export type ProjectSource = 'VS_CODE' | 'GITHUB' | 'ALL';
 
 export interface ProjectMetrics {
   projectKey: string;
