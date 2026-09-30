@@ -7,8 +7,9 @@ import { StatCard } from '../components/dashboard/StatCard';
 import { useAuth } from '../contexts/AuthContext';
 import { parseISO, format } from 'date-fns';
 import { 
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ComposedChart, Line, CartesianGrid, Legend, Cell, PieChart, Pie
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Line, CartesianGrid, Legend, LineChart
 } from 'recharts';
+import { MonitorPlay, Code2 } from 'lucide-react';
 
 export function AnalyticsPage() {
   const { logout } = useAuth();
@@ -94,8 +95,9 @@ export function AnalyticsPage() {
               className="bg-background text-text border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
             >
               <option value="ALL">All Sources</option>
-              <option value="VSCODE">VS Code</option>
+              <option value="VS_CODE">VS Code</option>
               <option value="GITHUB">GitHub</option>
+              <option value="LEETCODE">LeetCode</option>
             </select>
           </div>
           <button type="submit" disabled={loading} className="bg-primary text-white px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
@@ -120,188 +122,176 @@ export function AnalyticsPage() {
         </div>
       ) : data ? (
         <div className="space-y-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-            {data.summary.codingTimeSeconds > 0 && (
-              <StatCard title="Coding Time" value={formatDuration(data.summary.codingTimeSeconds)} />
-            )}
-            {data.summary.totalSessions > 0 && (
-              <StatCard title="Sessions" value={data.summary.totalSessions} />
-            )}
-            {data.summary.totalActivities > 0 && (
-              <StatCard title="Activities" value={data.summary.totalActivities} />
-            )}
-            {data.summary.codingDays > 0 && (
-              <StatCard title="Coding Days" value={data.summary.codingDays} />
-            )}
-            {data.summary.githubCommits > 0 && (
-              <StatCard title="GitHub Commits" value={data.summary.githubCommits} />
-            )}
-            {data.summary.averageSessionSeconds > 0 && (
-              <StatCard title="Average Session" value={formatDuration(data.summary.averageSessionSeconds)} />
-            )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard title="Coding Time" value={formatDuration(data.summary.codingTimeSeconds || 0)} />
+            <StatCard title="Active Days" value={data.summary.activeDays || 0} />
+            <StatCard title="Current Streak" value={`${data.summary.currentStreak || 0} days`} />
+            <StatCard title="Longest Streak" value={`${data.summary.longestStreak || 0} days`} />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-surface p-4 rounded-xl border border-border shadow-sm">
-              <h3 className="text-sm text-textMuted mb-2">Most Active Day</h3>
-              {data.highlights.mostActiveDay ? (
-                <>
-                  <div className="text-lg font-bold text-text">{data.highlights.mostActiveDay.date}</div>
-                  <div className="text-sm text-primary">
-                    {data.highlights.mostActiveDay.codingTimeSeconds > 0 
-                      ? formatDuration(data.highlights.mostActiveDay.codingTimeSeconds)
-                      : `${data.highlights.mostActiveDay.activityCount} activities`}
-                  </div>
-                </>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Chart 1: Daily Coding Time */}
+            <div className="bg-surface p-4 rounded-xl border border-border shadow-sm h-80">
+              <h3 className="text-sm font-semibold text-textMuted mb-4">Daily Coding Time</h3>
+              {data.dailyCodingTime && data.dailyCodingTime.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={data.dailyCodingTime.map(d => ({ ...d, formattedDate: format(parseISO(d.date), 'MMM d') }))} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+                    <XAxis dataKey="formattedDate" tick={{ fontSize: 12, fill: 'var(--color-textMuted)' }} axisLine={false} tickLine={false} dy={10} />
+                    <YAxis tickFormatter={(v) => formatDuration(Number(v))} tick={{ fontSize: 12, fill: 'var(--color-textMuted)' }} axisLine={false} tickLine={false} />
+                    <Tooltip 
+                      contentStyle={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', borderRadius: '8px' }}
+                      labelFormatter={(l) => `Date: ${l}`}
+                      formatter={(value: any) => [formatDuration(Number(value)), 'Coding Time']}
+                    />
+                    <Line type="monotone" dataKey="codingSeconds" name="Coding Time" stroke="var(--color-primary)" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+                  </LineChart>
+                </ResponsiveContainer>
               ) : (
-                <div className="text-textMuted">No activity</div>
+                <div className="h-full flex items-center justify-center text-textMuted">
+                  No VS Code coding data for this period.
+                </div>
               )}
             </div>
-            <div className="bg-surface p-4 rounded-xl border border-border shadow-sm">
-              <h3 className="text-sm text-textMuted mb-2">Top Language</h3>
-              {data.highlights.topLanguage ? (
-                <>
-                  <div className="text-lg font-bold text-text">{data.highlights.topLanguage.language}</div>
-                  <div className="text-sm text-primary">
-                     {data.highlights.topLanguage.codingTimeSeconds > 0 
-                        ? formatDuration(data.highlights.topLanguage.codingTimeSeconds)
-                        : `${data.highlights.topLanguage.activityCount} activities`}
-                  </div>
-                </>
-              ) : (
-                <div className="text-textMuted">No languages</div>
-              )}
-            </div>
-            <div className="bg-surface p-4 rounded-xl border border-border shadow-sm">
-              <h3 className="text-sm text-textMuted mb-2">Top Project</h3>
-              {data.highlights.topProject ? (
-                <>
-                  <div className="text-lg font-bold text-text">{data.highlights.topProject.project}</div>
-                  <div className="text-sm text-primary">
-                    {data.highlights.topProject.codingTimeSeconds > 0 
-                        ? formatDuration(data.highlights.topProject.codingTimeSeconds)
-                        : `${data.highlights.topProject.activityCount} activities`}
-                  </div>
-                </>
-              ) : (
-                <div className="text-textMuted">No projects</div>
-              )}
-            </div>
-          </div>
 
-          {/* Chart 1: Daily Activity */}
-          <div className="bg-surface p-4 rounded-xl border border-border shadow-sm h-80">
-            <h3 className="text-sm font-semibold text-textMuted mb-4">Daily Activity</h3>
-            {data.dailyActivity.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={data.dailyActivity.map(d => ({ ...d, formattedDate: format(parseISO(d.date), 'MMM d') }))} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
-                  <XAxis dataKey="formattedDate" tick={{ fontSize: 12, fill: 'var(--color-textMuted)' }} axisLine={false} tickLine={false} dy={10} />
-                  
-                  {source !== 'GITHUB' && (
-                    <YAxis yAxisId="left" tickFormatter={(v) => formatDuration(Number(v))} tick={{ fontSize: 12, fill: 'var(--color-textMuted)' }} axisLine={false} tickLine={false} />
-                  )}
-                  {source !== 'VSCODE' && (
-                    <YAxis yAxisId="right" orientation="right" allowDecimals={false} tick={{ fontSize: 12, fill: 'var(--color-textMuted)' }} axisLine={false} tickLine={false} />
-                  )}
-                  
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', borderRadius: '8px' }}
-                    labelFormatter={(l) => `Date: ${l}`}
-                    formatter={(value: any, name: any) => {
-                      if (name === 'codingTimeSeconds') return [formatDuration(Number(value)), 'Coding Time'];
-                      if (name === 'totalActivities') return [value, 'Activity Count'];
-                      return [value, String(name)];
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                  
-                  {source !== 'GITHUB' && (
-                    <Bar yAxisId="left" dataKey="codingTimeSeconds" name="Coding Time" fill="var(--color-primary)" radius={[4, 4, 0, 0]} maxBarSize={40} />
-                  )}
-                  {source !== 'VSCODE' && (
-                    <Line yAxisId="right" type="monotone" dataKey="totalActivities" name="Activity Count" stroke="#10b981" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                  )}
-                </ComposedChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-textMuted">
-                No activity in this period.
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Chart 2: Activity By Source */}
             <div className="bg-surface p-4 rounded-xl border border-border shadow-sm h-80">
               <h3 className="text-sm font-semibold text-textMuted mb-4">Activity by Source</h3>
-              {data.activityBySource.length > 0 ? (
+              {data.dailySourceActivity && data.dailySourceActivity.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={data.activityBySource} dataKey="count" nameKey="source" cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5}>
-                      {data.activityBySource.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.source === 'GITHUB' ? '#374151' : 'var(--color-primary)'} />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', borderRadius: '8px' }} />
-                    <Legend />
-                  </PieChart>
+                  <LineChart data={data.dailySourceActivity.map(d => ({ ...d, formattedDate: format(parseISO(d.date), 'MMM d') }))} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+                    <XAxis dataKey="formattedDate" tick={{ fontSize: 12, fill: 'var(--color-textMuted)' }} axisLine={false} tickLine={false} dy={10} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: 'var(--color-textMuted)' }} axisLine={false} tickLine={false} />
+                    <Tooltip 
+                      contentStyle={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', borderRadius: '8px' }}
+                      labelFormatter={(l) => `Date: ${l}`}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                    <Line type="monotone" dataKey="vscodeSessions" name="VS Code Sessions" stroke="var(--color-primary)" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="githubActivities" name="GitHub Commits" stroke="#374151" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="leetcodeActivities" name="LeetCode Problems" stroke="#f59e0b" strokeWidth={2} dot={false} />
+                  </LineChart>
                 </ResponsiveContainer>
               ) : (
                 <div className="h-full flex items-center justify-center text-textMuted text-sm">
-                  No source data available.
+                  No activity data available.
                 </div>
               )}
             </div>
+          </div>
 
-            {/* Chart 3: Top Projects */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Chart 3: Language Insights */}
             <div className="bg-surface p-4 rounded-xl border border-border shadow-sm h-80">
-              <h3 className="text-sm font-semibold text-textMuted mb-4">Top Projects</h3>
-              {data.activityByProject.length > 0 ? (
+              <h3 className="text-sm font-semibold text-textMuted mb-4">VS Code Coding by Language</h3>
+              {data.languages && data.languages.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.activityByProject.slice(0, 5)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                  <BarChart data={data.languages.slice(0, 5)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
                     <XAxis type="number" hide />
-                    <YAxis dataKey="project" type="category" width={100} tick={{ fontSize: 12, fill: 'var(--color-text)' }} axisLine={false} tickLine={false} />
+                    <YAxis dataKey="language" type="category" width={100} tick={{ fontSize: 12, fill: 'var(--color-text)' }} axisLine={false} tickLine={false} />
                     <Tooltip 
                       cursor={{ fill: 'transparent' }}
                       contentStyle={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', borderRadius: '8px' }}
-                      formatter={(_val: any, _name: any, props: any) => {
-                         if (props.payload.codingTimeSeconds > 0) return [formatDuration(props.payload.codingTimeSeconds), 'Coding Time'];
-                         return [props.payload.activityCount, 'Activity Count'];
+                      formatter={(val: any, name: any) => {
+                         if (name === 'codingSeconds') return [formatDuration(val), 'Coding Time'];
+                         return [val, String(name)];
                       }}
                     />
-                    <Bar dataKey={source === 'GITHUB' ? 'activityCount' : 'codingTimeSeconds'} fill="var(--color-primary)" radius={[0, 4, 4, 0]} barSize={20} />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-textMuted text-sm">
-                  No project data available.
-                </div>
-              )}
-            </div>
-
-            {/* Chart 4: Top Languages */}
-            <div className="bg-surface p-4 rounded-xl border border-border shadow-sm h-80">
-              <h3 className="text-sm font-semibold text-textMuted mb-4">Language Activity</h3>
-              {data.activityByLanguage.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.activityByLanguage.slice(0, 5)} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                    <XAxis type="number" hide />
-                    <YAxis dataKey="language" type="category" width={80} tick={{ fontSize: 12, fill: 'var(--color-text)' }} axisLine={false} tickLine={false} />
-                    <Tooltip 
-                      cursor={{ fill: 'transparent' }}
-                      contentStyle={{ backgroundColor: 'var(--color-surface)', borderColor: 'var(--color-border)', borderRadius: '8px' }}
-                      formatter={(_val: any, _name: any, props: any) => {
-                         if (props.payload.codingTimeSeconds > 0) return [formatDuration(props.payload.codingTimeSeconds), 'Coding Time'];
-                         return [props.payload.activityCount, 'Activity Count'];
-                      }}
-                    />
-                    <Bar dataKey={source === 'GITHUB' ? 'activityCount' : 'codingTimeSeconds'} fill="#10b981" radius={[0, 4, 4, 0]} barSize={20} />
+                    <Bar dataKey="codingSeconds" name="Coding Time" fill="var(--color-primary)" radius={[0, 4, 4, 0]} barSize={20} />
                   </BarChart>
                 </ResponsiveContainer>
               ) : (
                 <div className="h-full flex items-center justify-center text-textMuted text-sm">
                   No language data available.
+                </div>
+              )}
+            </div>
+
+            {/* Source Summary */}
+            <div className="bg-surface p-4 rounded-xl border border-border shadow-sm h-80 flex flex-col">
+              <h3 className="text-sm font-semibold text-textMuted mb-4">Source Summary</h3>
+              {data.sourceSummary ? (
+                <div className="flex-1 flex flex-col justify-center space-y-4">
+                  <div className="flex items-center justify-between p-3 bg-background rounded-lg border border-border">
+                    <div className="flex items-center gap-3">
+                      <MonitorPlay size={20} className="text-primary" />
+                      <div>
+                        <p className="text-sm font-medium">VS Code</p>
+                        <p className="text-xs text-textMuted">Coding Time: {formatDuration(data.sourceSummary.vscode.codingSeconds)}</p>
+                      </div>
+                    </div>
+                    <div className="text-sm font-medium">{data.sourceSummary.vscode.sessionCount} Sessions</div>
+                  </div>
+                  <div className="flex items-center justify-between p-3 bg-background rounded-lg border border-border">
+                    <div className="flex items-center gap-3">
+                      <div className="w-5 h-5 bg-gray-800 rounded-full flex items-center justify-center text-white text-xs font-bold mr-3">
+                        G
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium">GitHub</p>
+                        <p className="text-xs text-textMuted">Activity events</p>
+                      </div>
+                    </div>
+                    <div className="text-sm font-medium">{data.sourceSummary.github.activityCount} Commits</div>
+                  </div>
+                  <div className="flex items-center justify-between p-3 bg-background rounded-lg border border-border">
+                    <div className="flex items-center gap-3">
+                      <Code2 size={20} className="text-amber-500" />
+                      <div>
+                        <p className="text-sm font-medium">LeetCode</p>
+                        <p className="text-xs text-textMuted">Problem solving</p>
+                      </div>
+                    </div>
+                    <div className="text-sm font-medium">{data.sourceSummary.leetcode.activityCount} Problems Solved</div>
+                  </div>
+                </div>
+              ) : (
+                <div className="h-full flex items-center justify-center text-textMuted text-sm">
+                  No source summary available.
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Project Insights */}
+            <div className="bg-surface p-4 rounded-xl border border-border shadow-sm">
+              <h3 className="text-sm font-semibold text-textMuted mb-4">Project Insights</h3>
+              {data.projects && data.projects.length > 0 ? (
+                <div className="space-y-3">
+                  {data.projects.slice(0, 5).map(p => (
+                    <div key={p.projectName} className="p-3 bg-background rounded-lg border border-border">
+                      <p className="text-sm font-medium mb-1">{p.projectName}</p>
+                      <div className="flex gap-4 text-xs text-textMuted">
+                        <span>VS Code: {formatDuration(p.vscodeCodingSeconds)} ({p.vscodeSessionCount} sessions)</span>
+                        <span>GitHub: {p.githubActivityCount} commits</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-10 flex items-center justify-center text-textMuted text-sm">
+                  No project data available.
+                </div>
+              )}
+            </div>
+
+            {/* Developer Insights */}
+            <div className="bg-surface p-4 rounded-xl border border-border shadow-sm">
+              <h3 className="text-sm font-semibold text-textMuted mb-4">Insights</h3>
+              {data.insights && data.insights.length > 0 ? (
+                <ul className="space-y-3">
+                  {data.insights.map((insight, idx) => (
+                    <li key={idx} className="flex items-start gap-2 text-sm text-text">
+                      <span className="text-primary mt-0.5">•</span>
+                      <span>{insight}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="py-10 flex items-center justify-center text-textMuted text-sm">
+                  Not enough data to generate insights.
                 </div>
               )}
             </div>

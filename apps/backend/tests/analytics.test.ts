@@ -210,5 +210,71 @@ describe('Unified Analytics API', () => {
       expect(py.codingTimeSeconds).toBe(3600);
       expect(py.activityCount).toBe(1);
     });
+
+    it('returns newly added consistency metrics and zero-activity dates', async () => {
+      if (mongoose.connection.readyState === 0) return;
+      const res = await request(app)
+        .get('/api/analytics?startDate=2026-09-20&endDate=2026-09-22')
+        .set('Authorization', `Bearer ${authToken}`);
+      
+      expect(res.status).toBe(200);
+      const { summary, dailyActivity, dailyCodingTime, dailySourceActivity, languages, projects } = res.body.data;
+      
+      // Consistency metrics
+      expect(summary.activeDays).toBe(2); // Sept 20, Sept 21
+      expect(summary.codingDays).toBe(2); // Sept 20, Sept 21
+      expect(summary.averageCodingSecondsPerCodingDay).toBe(3600);
+      expect(summary.currentStreak).toBe(0); // since it ends on 22nd which is 0
+      expect(summary.longestStreak).toBe(2); // 20th and 21st
+      
+      // Zero-activity dates (3 days total)
+      expect(dailyActivity).toHaveLength(3);
+      expect(dailyActivity[2].date).toBe('2026-09-22');
+      expect(dailyActivity[2].codingTimeSeconds).toBe(0);
+      
+      // Source activity counts
+      expect(dailySourceActivity).toHaveLength(3);
+      expect(dailySourceActivity[1].vscodeSessions).toBe(1);
+      expect(dailySourceActivity[1].githubActivities).toBe(2);
+      expect(dailySourceActivity[1].leetcodeActivities).toBe(0);
+      
+      // Daily coding time
+      expect(dailyCodingTime).toHaveLength(3);
+      expect(dailyCodingTime[0].codingSeconds).toBe(3600);
+    });
+
+    it('respects strict streak mode', async () => {
+      if (mongoose.connection.readyState === 0) return;
+      
+      // Turn on strict mode
+      await User.findByIdAndUpdate(userId, { 'preferences.strictStreakMode': true });
+      
+      // Create a short session on 2026-09-22 (less than 1800s)
+      await Session.create({
+        userId,
+        sessionId: 'session_short',
+        startTime: new Date('2026-09-22T10:00:00Z'),
+        endTime: new Date('2026-09-22T10:10:00Z'),
+        durationSeconds: 600, // 10 minutes
+        projectName: 'projectA',
+        language: 'TypeScript',
+      });
+      
+      const res = await request(app)
+        .get('/api/analytics?startDate=2026-09-20&endDate=2026-09-22')
+        .set('Authorization', `Bearer ${authToken}`);
+      
+      expect(res.status).toBe(200);
+      const { summary } = res.body.data;
+      
+      // Coding days = 3 (since there's a VS Code session)
+      expect(summary.codingDays).toBe(3);
+      
+      // But longest streak is still 2 because 600s < 1800s
+      expect(summary.longestStreak).toBe(2);
+      
+      // Revert strict mode for other tests
+      await User.findByIdAndUpdate(userId, { 'preferences.strictStreakMode': false });
+    });
   });
 });

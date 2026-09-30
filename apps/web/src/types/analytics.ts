@@ -5,6 +5,12 @@ export interface AnalyticsSummary {
   codingDays: number;
   githubCommits: number;
   averageSessionSeconds: number;
+  sessionCount?: number;
+  activeDays?: number;
+  activeDayPercentage?: number;
+  averageCodingSecondsPerCodingDay?: number;
+  currentStreak?: number;
+  longestStreak?: number;
 }
 
 export interface DailyActivityAgg {
@@ -46,5 +52,15 @@ export interface UnifiedAnalyticsResponse {
     activityByLanguage: ActivityByLanguageAgg[];
     activityByProject: ActivityByProjectAgg[];
     highlights: AnalyticsHighlights;
+    dailyCodingTime?: { date: string; codingSeconds: number }[];
+    dailySourceActivity?: { date: string; vscodeSessions: number; githubActivities: number; leetcodeActivities: number }[];
+    languages?: { language: string; codingSeconds: number; sessionCount: number }[];
+    projects?: { projectName: string; vscodeCodingSeconds: number; vscodeSessionCount: number; githubActivityCount: number }[];
+    sourceSummary?: {
+      vscode: { codingSeconds: number; sessionCount: number };
+      github: { activityCount: number };
+      leetcode: { activityCount: number };
+    };
+    insights?: string[];
   };
 }
