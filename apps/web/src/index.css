@@ -1,20 +1,23 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #f8fafc; /* light slate/gray */
-  --color-surface: #ffffff; /* pure white cards */
-  --color-surface-hover: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-primary: #4f46e5; /* indigo-600 */
-  --color-text: #0f172a; /* slate-900 */
-  --color-text-muted: #64748b; /* slate-500 */
+  --color-background: #f3f3f1;
+  --color-surface: #ffffff;
+  --color-surface-hover: #f9f9f9;
+  --color-border: #eaeaea;
+  --color-primary: #f45a1a;
+  --color-text: #111111;
+  --color-text-muted: #737373;
   
-  /* Sidebar dark colors */
-  --color-sidebar-bg: #0f172a; /* slate-900 */
-  --color-sidebar-border: #1e293b;
-  --color-sidebar-text: #f8fafc;
-  --color-sidebar-text-muted: #94a3b8;
-  --color-sidebar-active: #4f46e5;
+  --color-surface-lavender: #ede7fa;
+  --color-surface-blue: #e4ecfa;
+  --color-surface-orange: #fff0e8;
+
+  --color-sidebar-bg: #ffffff;
+  --color-sidebar-border: #eaeaea;
+  --color-sidebar-text: #111111;
+  --color-sidebar-text-muted: #737373;
+  --color-sidebar-active: #f45a1a;
 }
 
 @layer base {
@@ -24,12 +27,22 @@
   }
 
   .dark {
-    --color-background: #020617; /* slate-950 */
-    --color-surface: #0f172a; /* slate-900 */
-    --color-surface-hover: #1e293b; /* slate-800 */
-    --color-border: #1e293b; /* slate-800 */
-    --color-text: #f8fafc; /* slate-50 */
-    --color-text-muted: #94a3b8; /* slate-400 */
+    --color-background: #0a0a0a;
+    --color-surface: #141414;
+    --color-surface-hover: #1f1f1f;
+    --color-border: #2a2a2a;
+    --color-text: #f3f3f1;
+    --color-text-muted: #888888;
+    
+    --color-surface-lavender: #231c33;
+    --color-surface-blue: #172133;
+    --color-surface-orange: #331a10;
+
+    --color-sidebar-bg: #141414;
+    --color-sidebar-border: #2a2a2a;
+    --color-sidebar-text: #f3f3f1;
+    --color-sidebar-text-muted: #888888;
+    --color-sidebar-active: #f45a1a;
   }
 }
 

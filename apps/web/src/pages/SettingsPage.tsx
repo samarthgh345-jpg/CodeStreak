@@ -387,22 +387,22 @@ export function SettingsPage() {
         {/* Settings Navigation */}
         <div className="col-span-1">
           <nav className="flex flex-col space-y-1">
-            <button onClick={() => setActiveSection('account')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'account' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+            <button onClick={() => setActiveSection('account')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-2xl text-sm transition-colors ${activeSection === 'account' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <User size={16} /> Account
             </button>
-            <button onClick={() => setActiveSection('appearance')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'appearance' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+            <button onClick={() => setActiveSection('appearance')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-2xl text-sm transition-colors ${activeSection === 'appearance' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <Monitor size={16} /> Appearance
             </button>
-            <button onClick={() => setActiveSection('tracking')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'tracking' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+            <button onClick={() => setActiveSection('tracking')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-2xl text-sm transition-colors ${activeSection === 'tracking' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <MonitorPlay size={16} /> Tracking
             </button>
-            <button onClick={() => setActiveSection('billing')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'billing' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+            <button onClick={() => setActiveSection('billing')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-2xl text-sm transition-colors ${activeSection === 'billing' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <CreditCard size={16} /> Billing
             </button>
-            <button onClick={() => setActiveSection('export')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'export' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+            <button onClick={() => setActiveSection('export')} className={`flex items-center gap-3 px-3 py-2.5 font-medium rounded-2xl text-sm transition-colors ${activeSection === 'export' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <Download size={16} /> Export
             </button>
-            <button onClick={() => setActiveSection('security')} className={`flex items-center justify-between px-3 py-2.5 font-medium rounded-lg text-sm transition-colors ${activeSection === 'security' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
+            <button onClick={() => setActiveSection('security')} className={`flex items-center justify-between px-3 py-2.5 font-medium rounded-2xl text-sm transition-colors ${activeSection === 'security' ? 'bg-primary/10 text-primary' : 'text-textMuted hover:bg-background'}`}>
               <div className="flex items-center gap-3"><Shield size={16} /> Security</div>
               <span className="text-[10px] uppercase bg-surface px-1.5 py-0.5 rounded">Soon</span>
             </button>
@@ -412,8 +412,8 @@ export function SettingsPage() {
         {/* Settings Content */}
         <div className="col-span-1 md:col-span-3 space-y-6">
           {activeSection === 'account' && (
-          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-border bg-background/50">
+          <div className="bg-surface border border-border/50 rounded-3xl shadow-sm flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-border/50 bg-background/50">
               <h3 className="font-semibold text-text">Account Details</h3>
             </div>
             <div className="p-6 space-y-4">
@@ -431,14 +431,14 @@ export function SettingsPage() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => { setPhotoUrlInput(user?.profileImageUrl || ''); setShowPhotoModal(true); }}
-                        className="px-3 py-1.5 bg-primary/10 text-primary font-medium rounded-lg text-sm hover:bg-primary/20 transition-colors"
+                        className="px-3 py-1.5 bg-primary/10 text-primary font-medium rounded-2xl text-sm hover:bg-primary/20 transition-colors"
                       >
                         Change photo
                       </button>
                       <button
                         onClick={handleRemovePhoto}
                         disabled={!user?.profileImageUrl || isSavingPhoto}
-                        className={`px-3 py-1.5 text-red-500 font-medium rounded-lg text-sm border border-red-500/20 transition-colors ${(!user?.profileImageUrl || isSavingPhoto) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-500/10'}`}
+                        className={`px-3 py-1.5 text-red-500 font-medium rounded-2xl text-sm border border-red-500/20 transition-colors ${(!user?.profileImageUrl || isSavingPhoto) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-red-500/10'}`}
                       >
                         Remove photo
                       </button>
@@ -455,7 +455,7 @@ export function SettingsPage() {
               {/* Photo Modal */}
               {showPhotoModal && (
                 <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-                  <div className="bg-surface border border-border rounded-xl shadow-lg w-full max-w-md p-6">
+                  <div className="bg-surface border border-border/50 rounded-3xl shadow-lg w-full max-w-md p-6">
                     <h3 className="text-lg font-bold text-text mb-2">Change Profile Picture</h3>
                     <p className="text-sm text-textMuted mb-4">Enter a URL to your new profile picture.</p>
                     <form onSubmit={handleSavePhoto}>
@@ -464,21 +464,21 @@ export function SettingsPage() {
                         value={photoUrlInput}
                         onChange={(e) => setPhotoUrlInput(e.target.value)}
                         placeholder="https://example.com/avatar.jpg"
-                        className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none focus:border-primary mb-4"
+                        className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-text focus:outline-none focus:border-primary mb-4"
                         required
                       />
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setShowPhotoModal(false)}
-                          className="px-4 py-2 text-textMuted hover:text-text rounded-lg text-sm transition-colors"
+                          className="px-4 py-2 text-textMuted hover:text-text rounded-2xl text-sm transition-colors"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={isSavingPhoto}
-                          className={`px-4 py-2 bg-primary text-white font-medium rounded-lg text-sm transition-opacity ${isSavingPhoto ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+                          className={`px-4 py-2 bg-text text-background font-black rounded-full shadow-sm hover:bg-text/80 text-sm transition-opacity ${isSavingPhoto ? 'opacity-50 cursor-not-allowed' : 'hover:bg-text/80'}`}
                         >
                           {isSavingPhoto ? 'Saving...' : 'Save'}
                         </button>
@@ -495,7 +495,7 @@ export function SettingsPage() {
                     type="text"
                     value={user?.displayName || ''}
                     readOnly
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none opacity-80 cursor-not-allowed"
+                    className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-text focus:outline-none opacity-80 cursor-not-allowed"
                   />
                 </div>
                 <div>
@@ -504,15 +504,15 @@ export function SettingsPage() {
                     type="email"
                     value={user?.email || ''}
                     readOnly
-                    className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none opacity-80 cursor-not-allowed"
+                    className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-text focus:outline-none opacity-80 cursor-not-allowed"
                   />
                 </div>
               </div>
 
-              <div className="pt-4 mt-4 border-t border-border">
+              <div className="pt-4 mt-4 border-t border-border/50">
                 <h4 className="font-medium text-text text-sm mb-3">Authentication</h4>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-background border border-border rounded-lg">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-background border border-border/50 rounded-2xl">
                   <div>
                     <p className="text-sm font-medium text-text">Google Account</p>
                     <p className="text-xs text-textMuted mt-0.5">
@@ -534,13 +534,13 @@ export function SettingsPage() {
                 </div>
 
                 {linkError && (
-                  <div className="mt-3 text-sm text-red-500 bg-red-500/10 p-3 rounded-lg border border-red-500/20">
+                  <div className="mt-3 text-sm text-red-500 bg-red-500/10 p-3 rounded-2xl border border-red-500/20">
                     {linkError}
                   </div>
                 )}
 
                 {linkSuccess && (
-                  <div className="mt-3 text-sm text-green-500 bg-green-500/10 p-3 rounded-lg border border-green-500/20">
+                  <div className="mt-3 text-sm text-green-500 bg-green-500/10 p-3 rounded-2xl border border-green-500/20">
                     Google account linked successfully.
                   </div>
                 )}
@@ -554,8 +554,8 @@ export function SettingsPage() {
           )}
 
           {activeSection === 'appearance' && (
-          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-border bg-background/50">
+          <div className="bg-surface border border-border/50 rounded-3xl shadow-sm flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-border/50 bg-background/50">
               <h3 className="font-semibold text-text">Appearance</h3>
             </div>
             <div className="p-6 space-y-4">
@@ -566,15 +566,15 @@ export function SettingsPage() {
                 </div>
                 <div className="flex items-center gap-4">
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="radio" name="theme" value="system" checked={theme === 'system'} onChange={() => setTheme('system')} className="w-4 h-4 text-primary focus:ring-primary border-border bg-background" />
+                    <input type="radio" name="theme" value="system" checked={theme === 'system'} onChange={() => setTheme('system')} className="w-4 h-4 text-primary focus:ring-primary border-border/50 bg-background" />
                     <span className="text-sm text-text font-medium">System</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="radio" name="theme" value="light" checked={theme === 'light'} onChange={() => setTheme('light')} className="w-4 h-4 text-primary focus:ring-primary border-border bg-background" />
+                    <input type="radio" name="theme" value="light" checked={theme === 'light'} onChange={() => setTheme('light')} className="w-4 h-4 text-primary focus:ring-primary border-border/50 bg-background" />
                     <span className="text-sm text-text font-medium">Light</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="radio" name="theme" value="dark" checked={theme === 'dark'} onChange={() => setTheme('dark')} className="w-4 h-4 text-primary focus:ring-primary border-border bg-background" />
+                    <input type="radio" name="theme" value="dark" checked={theme === 'dark'} onChange={() => setTheme('dark')} className="w-4 h-4 text-primary focus:ring-primary border-border/50 bg-background" />
                     <span className="text-sm text-text font-medium">Dark</span>
                   </label>
                 </div>
@@ -584,8 +584,8 @@ export function SettingsPage() {
           )}
 
           {activeSection === 'tracking' && (
-          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-border bg-background/50">
+          <div className="bg-surface border border-border/50 rounded-3xl shadow-sm flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-border/50 bg-background/50">
               <h3 className="font-semibold text-text">Developer Tracking</h3>
             </div>
             <div className="p-6 space-y-4">
@@ -599,18 +599,18 @@ export function SettingsPage() {
                   <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                 </label>
               </div>
-              <div className="pt-4 border-t border-border flex items-center justify-between">
+              <div className="pt-4 border-t border-border/50 flex items-center justify-between">
                 <div>
                   <h4 className="font-medium text-text text-sm">Idle Timeout</h4>
                   <p className="text-xs text-textMuted mt-1">Time before a session is marked inactive.</p>
                 </div>
-                <select value={idleTimeoutMinutes} onChange={(e) => setIdleTimeoutMinutes(Number(e.target.value))} className="px-3 py-2 bg-background border border-border rounded-lg text-sm text-text">
+                <select value={idleTimeoutMinutes} onChange={(e) => setIdleTimeoutMinutes(Number(e.target.value))} className="px-3 py-2 bg-background border border-border/50 rounded-2xl text-sm text-text">
                   <option value={5}>5 minutes</option>
                   <option value={10}>10 minutes</option>
                   <option value={15}>15 minutes</option>
                 </select>
               </div>
-              <div className="pt-4 border-t border-border flex items-center justify-between">
+              <div className="pt-4 border-t border-border/50 flex items-center justify-between">
                 <div>
                   <h4 className="font-medium text-text text-sm">Enable Activity Tracking</h4>
                   <p className="text-xs text-textMuted mt-1">Record new coding sessions automatically.</p>
@@ -620,7 +620,7 @@ export function SettingsPage() {
                   <div className="w-11 h-6 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                 </label>
               </div>
-              <div className="pt-4 border-t border-border flex items-center justify-between">
+              <div className="pt-4 border-t border-border/50 flex items-center justify-between">
                 <div>
                   <h4 className="font-medium text-text text-sm">Automatic Sync</h4>
                   <p className="text-xs text-textMuted mt-1">Automatically sync completed sessions to CodeStreak.</p>
@@ -638,8 +638,8 @@ export function SettingsPage() {
           )}
 
           {activeSection === 'security' && (
-          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-border bg-background/50">
+          <div className="bg-surface border border-border/50 rounded-3xl shadow-sm flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-border/50 bg-background/50">
               <h3 className="font-semibold text-text">Security</h3>
             </div>
             <div className="p-6 space-y-4">
@@ -649,7 +649,7 @@ export function SettingsPage() {
               </div>
 
               {user?.authProvider === 'google' ? (
-                <div className="bg-blue-500/10 text-blue-500 p-4 rounded-lg border border-blue-500/20 text-sm">
+                <div className="bg-blue-500/10 text-blue-500 p-4 rounded-2xl border border-blue-500/20 text-sm">
                   Your account currently uses Google authentication and does not have a CodeStreak password to change.
                 </div>
               ) : (
@@ -661,7 +661,7 @@ export function SettingsPage() {
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       required
-                      className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none focus:border-primary"
+                      className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-text focus:outline-none focus:border-primary"
                     />
                   </div>
                   <div>
@@ -671,7 +671,7 @@ export function SettingsPage() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       required
-                      className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none focus:border-primary"
+                      className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-text focus:outline-none focus:border-primary"
                     />
                   </div>
                   <div>
@@ -681,12 +681,12 @@ export function SettingsPage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
-                      className="w-full px-3 py-2 bg-background border border-border rounded-lg text-text focus:outline-none focus:border-primary"
+                      className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-text focus:outline-none focus:border-primary"
                     />
                   </div>
 
                   {passwordMessage && (
-                    <div className={`text-sm p-3 rounded-lg border ${passwordMessage.type === 'success' ? 'text-green-500 bg-green-500/10 border-green-500/20' : 'text-red-500 bg-red-500/10 border-red-500/20'}`}>
+                    <div className={`text-sm p-3 rounded-2xl border ${passwordMessage.type === 'success' ? 'text-green-500 bg-green-500/10 border-green-500/20' : 'text-red-500 bg-red-500/10 border-red-500/20'}`}>
                       {passwordMessage.text}
                     </div>
                   )}
@@ -695,7 +695,7 @@ export function SettingsPage() {
                     <button
                       type="submit"
                       disabled={isChangingPassword}
-                      className={`px-4 py-2 bg-primary text-white font-medium rounded-lg text-sm transition-opacity ${isChangingPassword ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+                      className={`px-4 py-2 bg-text text-background font-black rounded-full shadow-sm hover:bg-text/80 text-sm transition-opacity ${isChangingPassword ? 'opacity-50 cursor-not-allowed' : 'hover:bg-text/80'}`}
                     >
                       {isChangingPassword ? 'Changing...' : 'Change Password'}
                     </button>
@@ -707,8 +707,8 @@ export function SettingsPage() {
           )}
 
           {activeSection === 'billing' && (
-          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-border bg-background/50">
+          <div className="bg-surface border border-border/50 rounded-3xl shadow-sm flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-border/50 bg-background/50">
               <h3 className="font-semibold text-text">Subscription & Billing</h3>
             </div>
             <div className="p-6">
@@ -717,7 +717,7 @@ export function SettingsPage() {
               ) : (
                 <div className="space-y-8">
                   {subscription && (
-                    <div className="bg-background border border-border p-5 rounded-lg space-y-3">
+                    <div className="bg-background border border-border/50 p-5 rounded-2xl space-y-3">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-textMuted mb-1">Current Plan</p>
@@ -730,7 +730,7 @@ export function SettingsPage() {
                                 ? 'bg-blue-500/10 text-blue-500 border-blue-500/20'
                                 : subscription.status === 'CANCELLED' || subscription.status === 'HALTED'
                                 ? 'bg-red-500/10 text-red-500 border-red-500/20'
-                                : 'bg-surface text-textMuted border-border'
+                                : 'bg-surface text-textMuted border-border/50'
                             }`}>
                               {subscription.status}
                             </span>
@@ -758,7 +758,7 @@ export function SettingsPage() {
                           <button
                             onClick={() => setShowCancelModal(true)}
                             disabled={loadingBilling}
-                            className="px-3 py-1.5 text-sm bg-red-500/10 text-red-500 border border-red-500/20 rounded-lg hover:bg-red-500/20 transition-colors"
+                            className="px-3 py-1.5 text-sm bg-red-500/10 text-red-500 border border-red-500/20 rounded-2xl hover:bg-red-500/20 transition-colors"
                           >
                             Cancel Subscription
                           </button>
@@ -767,7 +767,7 @@ export function SettingsPage() {
                           <button
                             onClick={handleResume}
                             disabled={loadingBilling}
-                            className="px-3 py-1.5 text-sm bg-primary/10 text-primary border border-primary/20 rounded-lg hover:bg-primary/20 transition-colors"
+                            className="px-3 py-1.5 text-sm bg-primary/10 text-primary border border-primary/20 rounded-2xl hover:bg-primary/20 transition-colors"
                           >
                             Resume Subscription
                           </button>
@@ -778,7 +778,7 @@ export function SettingsPage() {
                   <div>
                     <h4 className="font-medium text-text text-sm mb-4">Available Plans</h4>
                     {billingMessage && (
-                      <div className={`mb-4 p-3 rounded-lg text-sm border ${billingMessage.type === 'success' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}>
+                      <div className={`mb-4 p-3 rounded-2xl text-sm border ${billingMessage.type === 'success' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}>
                         {billingMessage.text}
                       </div>
                     )}
@@ -786,7 +786,7 @@ export function SettingsPage() {
                       {plans.map((p) => {
                         const isCurrent = subscription?.plan.id === p.id;
                         return (
-                          <div key={p.id} className={`flex flex-col bg-background border ${isCurrent ? 'border-primary' : 'border-border'} rounded-lg p-5 relative`}>
+                          <div key={p.id} className={`flex flex-col bg-background border ${isCurrent ? 'border-primary' : 'border-border/50'} rounded-2xl p-5 relative`}>
                             {isCurrent && (
                               <div className="absolute top-0 right-0 bg-primary text-white text-[10px] uppercase font-bold px-2 py-1 rounded-bl-lg rounded-tr-lg">
                                 Active
@@ -830,14 +830,14 @@ export function SettingsPage() {
                                       : 'Subscribe';
 
                               const buttonStyle = isCurrent || p.id === 'FREE' || (hasActivePaidSubscription && isCancellationScheduled)
-                                ? 'bg-surface border border-border text-textMuted cursor-default'
+                                ? 'bg-surface border border-border/50 text-textMuted cursor-default'
                                 : 'bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20';
 
                               return (
                                 <button
                                   disabled={isDisabled}
                                   onClick={handleButtonClick}
-                                  className={`w-full py-2 rounded-lg text-sm font-medium transition-colors ${buttonStyle} ${(checkoutLoadingId && checkoutLoadingId !== p.id) ? 'opacity-50' : ''}`}
+                                  className={`w-full py-2 rounded-2xl text-sm font-medium transition-colors ${buttonStyle} ${(checkoutLoadingId && checkoutLoadingId !== p.id) ? 'opacity-50' : ''}`}
                                 >
                                   {buttonText}
                                 </button>
@@ -855,13 +855,13 @@ export function SettingsPage() {
                     {loadingPayments ? (
                       <div className="py-6 text-center text-textMuted animate-pulse">Loading payments...</div>
                     ) : paymentError ? (
-                      <div className="p-3 rounded-lg text-sm border bg-red-500/10 text-red-500 border-red-500/20">{paymentError}</div>
+                      <div className="p-3 rounded-2xl text-sm border bg-red-500/10 text-red-500 border-red-500/20">{paymentError}</div>
                     ) : payments.length === 0 ? (
-                      <div className="py-6 text-center text-textMuted text-sm border border-border rounded-lg">No payments yet.</div>
+                      <div className="py-6 text-center text-textMuted text-sm border border-border/50 rounded-2xl">No payments yet.</div>
                     ) : (
                       <div className="space-y-2">
                         {payments.map((p) => (
-                          <div key={p._id} className="flex items-center justify-between bg-background border border-border rounded-lg px-4 py-3">
+                          <div key={p._id} className="flex items-center justify-between bg-background border border-border/50 rounded-2xl px-4 py-3">
                             <div className="flex items-center gap-3">
                               <span className={`w-2 h-2 rounded-full flex-shrink-0 ${
                                 p.status === 'SUCCESS' ? 'bg-green-500' :
@@ -882,7 +882,7 @@ export function SettingsPage() {
                                 p.status === 'SUCCESS' ? 'bg-green-500/10 text-green-500 border-green-500/20' :
                                 p.status === 'FAILED' ? 'bg-red-500/10 text-red-500 border-red-500/20' :
                                 p.status === 'REFUNDED' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
-                                'bg-surface text-textMuted border-border'
+                                'bg-surface text-textMuted border-border/50'
                               }`}>{p.status}</span>
                               <p className="text-xs text-textMuted mt-1">
                                 {new Date(p.paidAt || p.createdAt).toLocaleDateString()}
@@ -895,7 +895,7 @@ export function SettingsPage() {
                             <button
                               disabled={paymentPage <= 1 || loadingPayments}
                               onClick={() => { const p = paymentPage - 1; setPaymentPage(p); fetchPayments(p); }}
-                              className="px-3 py-1.5 text-sm bg-surface border border-border rounded-lg text-textMuted hover:bg-background disabled:opacity-40 transition-colors"
+                              className="px-3 py-1.5 text-sm bg-surface border border-border/50 rounded-2xl text-textMuted hover:bg-background disabled:opacity-40 transition-colors"
                             >
                               Previous
                             </button>
@@ -905,7 +905,7 @@ export function SettingsPage() {
                             <button
                               disabled={paymentPage >= paymentPagination.totalPages || loadingPayments}
                               onClick={() => { const p = paymentPage + 1; setPaymentPage(p); fetchPayments(p); }}
-                              className="px-3 py-1.5 text-sm bg-surface border border-border rounded-lg text-textMuted hover:bg-background disabled:opacity-40 transition-colors"
+                              className="px-3 py-1.5 text-sm bg-surface border border-border/50 rounded-2xl text-textMuted hover:bg-background disabled:opacity-40 transition-colors"
                             >
                               Next
                             </button>
@@ -922,12 +922,12 @@ export function SettingsPage() {
           )}
 
           {activeSection === 'export' && (
-          <div className="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-border bg-background/50">
+          <div className="bg-surface border border-border/50 rounded-3xl shadow-sm flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-border/50 bg-background/50">
               <h3 className="font-semibold text-text">Export Data</h3>
             </div>
             <div className="p-6 space-y-6">
-              <div className="bg-background border border-border p-4 rounded-lg">
+              <div className="bg-background border border-border/50 p-4 rounded-2xl">
                 <p className="text-sm text-textMuted">
                   Available history: <span className="font-semibold text-text">{subscription?.entitlements.historyDays === null ? 'Unlimited' : `${subscription?.entitlements.historyDays} days`}</span>
                 </p>
@@ -939,14 +939,14 @@ export function SettingsPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-textMuted mb-2">Format</label>
-                  <select value={exportFormat} onChange={(e) => setExportFormat(e.target.value as any)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text">
+                  <select value={exportFormat} onChange={(e) => setExportFormat(e.target.value as any)} className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-sm text-text">
                     <option value="json">JSON</option>
                     <option value="csv">CSV</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-textMuted mb-2">Source</label>
-                  <select value={exportSource} onChange={(e) => setExportSource(e.target.value as any)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text">
+                  <select value={exportSource} onChange={(e) => setExportSource(e.target.value as any)} className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-sm text-text">
                     <option value="ALL">All Sources</option>
                     <option value="VS_CODE">VS Code</option>
                     <option value="GITHUB">GitHub</option>
@@ -955,16 +955,16 @@ export function SettingsPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-textMuted mb-2">From Date (Optional)</label>
-                  <input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text" />
+                  <input type="date" value={exportFrom} onChange={(e) => setExportFrom(e.target.value)} className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-sm text-text" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-textMuted mb-2">To Date (Optional)</label>
-                  <input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm text-text" />
+                  <input type="date" value={exportTo} onChange={(e) => setExportTo(e.target.value)} className="w-full px-3 py-2 bg-background border border-border/50 rounded-2xl text-sm text-text" />
                 </div>
               </div>
 
               {exportMessage && (
-                <div className={`p-3 rounded-lg text-sm border ${exportMessage.type === 'success' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}>
+                <div className={`p-3 rounded-2xl text-sm border ${exportMessage.type === 'success' ? 'bg-green-500/10 text-green-500 border-green-500/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}>
                   {exportMessage.text}
                 </div>
               )}
@@ -972,7 +972,7 @@ export function SettingsPage() {
               <button
                 onClick={handleExport}
                 disabled={isExporting}
-                className={`w-full md:w-auto px-6 py-2.5 bg-primary text-white font-medium rounded-lg transition-opacity ${isExporting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+                className={`w-full md:w-auto px-6 py-2.5 bg-text text-background font-black rounded-full shadow-sm hover:bg-text/80 transition-opacity ${isExporting ? 'opacity-50 cursor-not-allowed' : 'hover:bg-text/80'}`}
               >
                 {isExporting ? 'Exporting...' : 'Export Data'}
               </button>
@@ -982,7 +982,7 @@ export function SettingsPage() {
 
 {showCancelModal && (
   <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
-    <div className="bg-surface rounded-lg p-6 max-w-md w-full">
+    <div className="bg-surface rounded-2xl p-6 max-w-md w-full">
       <h3 className="font-medium text-lg mb-4">Confirm Cancellation</h3>
       <p className="mb-4">Are you sure you want to cancel your subscription? You will retain access until the end of the current billing cycle.</p>
       <div className="flex justify-end space-x-3">
@@ -1004,7 +1004,7 @@ export function SettingsPage() {
             <button
               onClick={handleSave}
               disabled={!hasChanges || isSaving}
-              className={`flex items-center gap-2 px-6 py-2.5 bg-primary text-white font-medium rounded-lg transition-opacity ${(!hasChanges || isSaving) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-primary/90'}`}
+              className={`flex items-center gap-2 px-6 py-2.5 bg-text text-background font-black rounded-full shadow-sm hover:bg-text/80 transition-opacity ${(!hasChanges || isSaving) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-text/80'}`}
             >
               <Save size={16} /> {isSaving ? 'Saving...' : 'Save Changes'}
             </button>

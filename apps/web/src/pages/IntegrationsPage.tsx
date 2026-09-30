@@ -217,68 +217,68 @@ export function IntegrationsPage() {
   return (
     <DashboardLayout>
       <div className="mb-8">
-        <h2 className="text-2xl font-bold text-text mb-2">Integrations</h2>
-        <p className="text-textMuted">Connect your developer tools and bring your coding activity into CodeStreak.</p>
+        <h1 className="text-3xl font-black text-text mb-2 tracking-tight">Integrations</h1>
+        <p className="text-textMuted font-medium text-sm">Connect your developer tools and bring your coding activity into CodeStreak.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-12">
         {/* VS Code Card */}
-        <div className="bg-surface border border-border rounded-xl p-6 shadow-sm relative flex flex-col h-full hover:shadow-md transition-shadow">
-          <div className="absolute top-0 right-0 bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-bl-xl rounded-tr-xl flex items-center gap-1.5 border-b border-l border-emerald-200">
+        <div className="bg-surface border border-border/50 rounded-3xl p-8 shadow-sm relative flex flex-col h-full hover:shadow-md transition-shadow">
+          <div className="absolute top-0 right-0 bg-emerald-500/10 text-emerald-600 text-xs font-bold px-4 py-2 rounded-bl-2xl rounded-tr-3xl flex items-center gap-1.5 uppercase tracking-wider">
             <CheckCircle2 size={14} /> Connected
           </div>
           
-          <div className="flex items-center gap-4 mb-3 mt-1">
-            <div className="w-12 h-12 bg-[#0066b8] rounded-xl flex items-center justify-center text-white shadow-sm border border-blue-700">
-              <MonitorPlay size={24} />
+          <div className="flex items-center gap-5 mb-5 mt-2">
+            <div className="w-16 h-16 bg-surface-blue rounded-2xl flex items-center justify-center text-blue-500 shadow-sm shrink-0">
+              <MonitorPlay size={32} />
             </div>
             <div>
-              <h3 className="font-bold text-lg text-text leading-tight">VS Code</h3>
-              <p className="text-sm text-textMuted">Editor Activity</p>
+              <h3 className="font-black text-xl text-text leading-tight">VS Code</h3>
+              <p className="text-sm text-textMuted font-medium">Editor Activity</p>
             </div>
           </div>
           
-          <p className="text-textMuted text-sm mb-6 flex-1">
+          <p className="text-textMuted text-sm mb-8 flex-1 font-medium">
             Track real coding sessions directly from your editor. CodeStreak records activity metadata, not your source code.
           </p>
           
-          <div className="pt-4 border-t border-border flex justify-between items-center">
-            <span className="text-sm text-textMuted flex items-center gap-1.5">
-              <CheckCircle2 size={16} className="text-emerald-500" /> Tracked automatically
+          <div className="pt-5 border-t border-border/50 flex justify-between items-center">
+            <span className="text-sm text-text font-bold flex items-center gap-2">
+              <CheckCircle2 size={18} className="text-emerald-500" /> Tracked automatically
             </span>
           </div>
         </div>
 
         {/* GitHub Card */}
-        <div className={`bg-surface border ${githubStatus?.connected ? 'border-border' : 'border-border'} rounded-xl p-6 shadow-sm relative flex flex-col h-full hover:shadow-md transition-shadow`}>
+        <div className={`bg-surface border ${githubStatus?.connected ? 'border-border/50' : 'border-border/50'} rounded-3xl p-8 shadow-sm relative flex flex-col h-full hover:shadow-md transition-shadow`}>
           {githubStatus?.connected && !reauthRequired && (
-            <div className="absolute top-0 right-0 bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-bl-xl rounded-tr-xl flex items-center gap-1.5 border-b border-l border-emerald-200">
+            <div className="absolute top-0 right-0 bg-emerald-500/10 text-emerald-600 text-xs font-bold px-4 py-2 rounded-bl-2xl rounded-tr-3xl flex items-center gap-1.5 uppercase tracking-wider">
               <CheckCircle2 size={14} /> Connected
             </div>
           )}
           {reauthRequired && (
-            <div className="absolute top-0 right-0 bg-red-100 text-red-700 text-xs font-bold px-3 py-1.5 rounded-bl-xl rounded-tr-xl flex items-center gap-1.5 border-b border-l border-red-200">
+            <div className="absolute top-0 right-0 bg-red-500/10 text-red-600 text-xs font-bold px-4 py-2 rounded-bl-2xl rounded-tr-3xl flex items-center gap-1.5 uppercase tracking-wider">
               <AlertCircle size={14} /> Auth Expired
             </div>
           )}
           
-          <div className="flex items-center gap-4 mb-3 mt-1">
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-sm border ${githubStatus?.connected || connecting || loading ? 'bg-[#24292e] text-white border-gray-800' : 'bg-gray-50 text-gray-400 border-border'}`}>
-              <GitBranch size={24} />
+          <div className="flex items-center gap-5 mb-5 mt-2">
+            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${githubStatus?.connected || connecting || loading ? 'bg-text text-background' : 'bg-background text-textMuted border border-border/60'}`}>
+              <GitBranch size={32} />
             </div>
             <div>
-              <h3 className="font-bold text-lg text-text leading-tight">GitHub</h3>
+              <h3 className="font-black text-xl text-text leading-tight">GitHub</h3>
               {loading ? (
-                <p className="text-sm text-textMuted">Loading...</p>
+                <p className="text-sm text-textMuted font-medium">Loading...</p>
               ) : githubStatus?.connected && githubStatus.username ? (
-                <p className="text-sm font-medium text-emerald-600">@{githubStatus.username}</p>
+                <p className="text-sm font-bold text-emerald-600">@{githubStatus.username}</p>
               ) : (
-                <p className="text-sm text-textMuted">Not connected</p>
+                <p className="text-sm text-textMuted font-medium">Not connected</p>
               )}
             </div>
           </div>
           
-          <p className="text-textMuted text-sm mb-4 flex-1">
+          <p className="text-textMuted text-sm mb-6 flex-1 font-medium">
             {githubStatus?.connected 
               ? "Repository and commit activity is available to CodeStreak." 
               : "Import repository and commit activity from GitHub."}
@@ -286,16 +286,16 @@ export function IntegrationsPage() {
 
           {/* GitHub States Feedback */}
           {syncResult && (
-            <div className={`text-sm p-3 rounded-lg mb-4 border ${syncResult.errors ? 'bg-orange-50 text-orange-800 border-orange-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}`}>
+            <div className={`text-sm p-4 rounded-2xl mb-6 font-medium ${syncResult.errors ? 'bg-orange-500/10 text-orange-700' : 'bg-emerald-500/10 text-emerald-700'}`}>
               {syncResult.errors ? (
                 <>
-                  <div className="font-semibold flex items-center gap-1.5 mb-1"><AlertTriangle size={14} /> Sync completed with some issues.</div>
+                  <div className="font-bold flex items-center gap-2 mb-2"><AlertTriangle size={16} /> Sync completed with issues</div>
                   <div>{syncResult.synced} new commits synced · {syncResult.skipped} duplicates skipped.</div>
-                  <div className="mt-1 text-xs">{syncResult.errors.length} repos could not be accessed.</div>
+                  <div className="mt-2 text-xs">{syncResult.errors.length} repos could not be accessed.</div>
                 </>
               ) : (
                 <>
-                  <div className="font-semibold flex items-center gap-1.5 mb-1"><CheckCircle2 size={14} /> Sync successful</div>
+                  <div className="font-bold flex items-center gap-2 mb-2"><CheckCircle2 size={16} /> Sync successful</div>
                   <div>{syncResult.synced} new commits synced · {syncResult.skipped} duplicates skipped.</div>
                 </>
               )}
@@ -303,40 +303,40 @@ export function IntegrationsPage() {
           )}
 
           {rateLimited && (
-             <div className="text-sm p-3 rounded-lg mb-4 bg-orange-50 text-orange-800 border border-orange-200">
-               <div className="font-semibold flex items-center gap-1.5 mb-1"><AlertTriangle size={14} /> GitHub API rate limit reached.</div>
+             <div className="text-sm p-4 rounded-2xl mb-6 bg-orange-500/10 text-orange-700 font-medium">
+               <div className="font-bold flex items-center gap-2 mb-2"><AlertTriangle size={16} /> GitHub API rate limit reached</div>
                <div>GitHub has temporarily limited API requests. Try syncing again later.</div>
              </div>
           )}
 
           {genericError && !rateLimited && !reauthRequired && (
-             <div className="text-sm p-3 rounded-lg mb-4 bg-red-50 text-red-800 border border-red-200">
-               <div className="font-semibold flex items-center gap-1.5 mb-1"><AlertCircle size={14} /> GitHub sync failed.</div>
+             <div className="text-sm p-4 rounded-2xl mb-6 bg-red-500/10 text-red-700 font-medium">
+               <div className="font-bold flex items-center gap-2 mb-2"><AlertCircle size={16} /> GitHub sync failed</div>
                <div>{genericError}. Try again.</div>
              </div>
           )}
 
           {reauthRequired && (
-             <div className="text-sm p-3 rounded-lg mb-4 bg-red-50 text-red-800 border border-red-200">
-               <div className="font-semibold flex items-center gap-1.5 mb-1"><AlertCircle size={14} /> GitHub authorization expired.</div>
+             <div className="text-sm p-4 rounded-2xl mb-6 bg-red-500/10 text-red-700 font-medium">
+               <div className="font-bold flex items-center gap-2 mb-2"><AlertCircle size={16} /> GitHub authorization expired</div>
                <div>Reconnect GitHub to continue syncing activity.</div>
              </div>
           )}
           
-          <div className="pt-4 border-t border-border flex justify-between items-center mt-auto">
+          <div className="pt-5 border-t border-border/50 flex flex-wrap gap-4 justify-between items-center mt-auto">
             {githubStatus?.connected ? (
               <>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                   <button 
                     onClick={handleSync}
                     disabled={syncing || loading}
-                    className="text-sm flex items-center gap-1.5 bg-primary/10 text-primary hover:bg-primary/20 px-3 py-1.5 rounded-md transition-colors font-semibold disabled:opacity-50"
+                    className="text-sm flex items-center gap-2 bg-primary/10 text-primary hover:bg-primary/20 px-5 py-2.5 rounded-full transition-colors font-bold disabled:opacity-50"
                   >
-                    <RefreshCw size={14} className={syncing ? "animate-spin" : ""} />
+                    <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
                     {syncing ? 'Syncing...' : 'Sync Now'}
                   </button>
                   {githubStatus.lastSyncedAt && !syncing && (
-                    <span className="text-xs text-textMuted hidden md:inline-block">
+                    <span className="text-xs text-textMuted font-bold uppercase tracking-wider hidden sm:inline-block">
                       Synced {formatDistanceToNow(new Date(githubStatus.lastSyncedAt), { addSuffix: true })}
                     </span>
                   )}
@@ -344,7 +344,7 @@ export function IntegrationsPage() {
                 <button 
                   onClick={handleDisconnect}
                   disabled={syncing}
-                  className="text-sm text-textMuted hover:text-red-600 transition-colors font-medium disabled:opacity-50"
+                  className="text-sm text-textMuted hover:text-red-500 transition-colors font-bold disabled:opacity-50 px-3 py-2"
                 >
                   Disconnect
                 </button>
@@ -353,7 +353,7 @@ export function IntegrationsPage() {
               <button 
                 onClick={handleConnect}
                 disabled={loading || connecting}
-                className="w-full py-2 bg-gray-900 hover:bg-gray-800 text-white rounded-lg text-sm transition-colors font-semibold disabled:opacity-50 flex justify-center items-center gap-2"
+                className="w-full py-3.5 bg-text hover:bg-text/80 text-background rounded-full text-sm transition-colors font-black disabled:opacity-50 flex justify-center items-center gap-2 shadow-sm"
               >
                 {connecting ? (
                   <>Connecting to GitHub...</>
@@ -366,42 +366,42 @@ export function IntegrationsPage() {
         </div>
 
         {/* LeetCode Card */}
-        <div className={`bg-surface border ${leetCodeStatus?.connected ? 'border-border' : 'border-border'} rounded-xl p-6 shadow-sm relative flex flex-col h-full hover:shadow-md transition-shadow`}>
+        <div className={`bg-surface border ${leetCodeStatus?.connected ? 'border-border/50' : 'border-border/50'} rounded-3xl p-8 shadow-sm relative flex flex-col h-full hover:shadow-md transition-shadow`}>
           {leetCodeStatus?.connected && (
-            <div className="absolute top-0 right-0 bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-1.5 rounded-bl-xl rounded-tr-xl flex items-center gap-1.5 border-b border-l border-emerald-200">
+            <div className="absolute top-0 right-0 bg-emerald-500/10 text-emerald-600 text-xs font-bold px-4 py-2 rounded-bl-2xl rounded-tr-3xl flex items-center gap-1.5 uppercase tracking-wider">
               <CheckCircle2 size={14} /> Connected
             </div>
           )}
           
-          <div className="flex items-center gap-4 mb-3 mt-1">
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-sm border ${leetCodeStatus?.connected || lcConnecting || lcLoading ? 'bg-[#FFA116] text-white border-orange-500' : 'bg-gray-50 text-gray-400 border-border'}`}>
-              <Code2 size={24} />
+          <div className="flex items-center gap-5 mb-5 mt-2">
+            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shadow-sm shrink-0 ${leetCodeStatus?.connected || lcConnecting || lcLoading ? 'bg-[#FFA116]/10 text-[#FFA116]' : 'bg-background text-textMuted border border-border/60'}`}>
+              <Code2 size={32} />
             </div>
             <div>
-              <h3 className="font-bold text-lg text-text leading-tight">LeetCode</h3>
+              <h3 className="font-black text-xl text-text leading-tight">LeetCode</h3>
               {lcLoading ? (
-                <p className="text-sm text-textMuted">Loading...</p>
+                <p className="text-sm text-textMuted font-medium">Loading...</p>
               ) : leetCodeStatus?.connected && leetCodeStatus.username ? (
-                <p className="text-sm font-medium text-emerald-600">@{leetCodeStatus.username}</p>
+                <p className="text-sm font-bold text-emerald-600">@{leetCodeStatus.username}</p>
               ) : (
-                <p className="text-sm text-textMuted">Not connected</p>
+                <p className="text-sm text-textMuted font-medium">Not connected</p>
               )}
             </div>
           </div>
           
-          <p className="text-textMuted text-sm mb-4 flex-1">
+          <p className="text-textMuted text-sm mb-6 flex-1 font-medium">
             {leetCodeStatus?.connected 
               ? "Problem solving activity is available to CodeStreak." 
               : "Track your solved coding problems from LeetCode."}
           </p>
 
           {lcSyncResult && (
-            <div className={`text-sm p-3 rounded-lg mb-4 border ${lcSyncResult.errors ? 'bg-orange-50 text-orange-800 border-orange-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}`}>
+            <div className={`text-sm p-4 rounded-2xl mb-6 font-medium ${lcSyncResult.errors ? 'bg-orange-500/10 text-orange-700' : 'bg-emerald-500/10 text-emerald-700'}`}>
               {lcSyncResult.synced === 0 && lcSyncResult.skipped === 0 ? (
-                <div className="font-semibold flex items-center gap-1.5"><CheckCircle2 size={14} /> You're up to date.</div>
+                <div className="font-bold flex items-center gap-2"><CheckCircle2 size={16} /> You're up to date.</div>
               ) : (
                 <>
-                  <div className="font-semibold flex items-center gap-1.5 mb-1"><CheckCircle2 size={14} /> Sync successful</div>
+                  <div className="font-bold flex items-center gap-2 mb-2"><CheckCircle2 size={16} /> Sync successful</div>
                   <div>{lcSyncResult.synced} new problems synced · {lcSyncResult.skipped} already synced.</div>
                 </>
               )}
@@ -409,26 +409,26 @@ export function IntegrationsPage() {
           )}
 
           {lcGenericError && (
-             <div className="text-sm p-3 rounded-lg mb-4 bg-red-50 text-red-800 border border-red-200">
-               <div className="font-semibold flex items-center gap-1.5 mb-1"><AlertCircle size={14} /> {lcGenericError}</div>
+             <div className="text-sm p-4 rounded-2xl mb-6 bg-red-500/10 text-red-700 font-medium">
+               <div className="font-bold flex items-center gap-2 mb-2"><AlertCircle size={16} /> {lcGenericError}</div>
                <div>Try again.</div>
              </div>
           )}
           
-          <div className="pt-4 border-t border-border flex justify-between items-center mt-auto">
+          <div className="pt-5 border-t border-border/50 flex flex-wrap gap-4 justify-between items-center mt-auto">
             {leetCodeStatus?.connected ? (
               <>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                   <button 
                     onClick={handleLcSync}
                     disabled={lcSyncing || lcLoading}
-                    className="text-sm flex items-center gap-1.5 bg-primary/10 text-primary hover:bg-primary/20 px-3 py-1.5 rounded-md transition-colors font-semibold disabled:opacity-50"
+                    className="text-sm flex items-center gap-2 bg-primary/10 text-primary hover:bg-primary/20 px-5 py-2.5 rounded-full transition-colors font-bold disabled:opacity-50"
                   >
-                    <RefreshCw size={14} className={lcSyncing ? "animate-spin" : ""} />
+                    <RefreshCw size={16} className={lcSyncing ? "animate-spin" : ""} />
                     {lcSyncing ? 'Syncing...' : 'Sync Now'}
                   </button>
                   {leetCodeStatus.lastSyncedAt && !lcSyncing && (
-                    <span className="text-xs text-textMuted hidden md:inline-block">
+                    <span className="text-xs text-textMuted font-bold uppercase tracking-wider hidden sm:inline-block">
                       Synced {formatDistanceToNow(new Date(leetCodeStatus.lastSyncedAt), { addSuffix: true })}
                     </span>
                   )}
@@ -436,25 +436,25 @@ export function IntegrationsPage() {
                 <button 
                   onClick={handleLcDisconnect}
                   disabled={lcSyncing}
-                  className="text-sm text-textMuted hover:text-red-600 transition-colors font-medium disabled:opacity-50"
+                  className="text-sm text-textMuted hover:text-red-500 transition-colors font-bold disabled:opacity-50 px-3 py-2"
                 >
                   Disconnect
                 </button>
               </>
             ) : (
-              <div className="w-full flex gap-2">
+              <div className="w-full flex gap-3">
                 <input 
                   type="text" 
                   placeholder="LeetCode username" 
                   value={lcUsernameInput}
                   onChange={(e) => setLcUsernameInput(e.target.value)}
                   disabled={lcLoading || lcConnecting}
-                  className="flex-1 bg-surface border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary disabled:opacity-50"
+                  className="flex-1 bg-background border border-border/60 rounded-full px-5 py-3 text-sm font-medium focus:outline-none focus:border-primary disabled:opacity-50 shadow-sm"
                 />
                 <button 
                   onClick={handleLcConnect}
                   disabled={lcLoading || lcConnecting || !lcUsernameInput.trim()}
-                  className="px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white rounded-lg text-sm transition-colors font-semibold disabled:opacity-50 flex items-center"
+                  className="px-6 py-3 bg-text hover:bg-text/80 text-background rounded-full text-sm transition-colors font-bold disabled:opacity-50 flex items-center shadow-sm"
                 >
                   {lcConnecting ? '...' : 'Connect'}
                 </button>
@@ -464,14 +464,14 @@ export function IntegrationsPage() {
         </div>
       </div>
 
-      <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-5 shadow-sm max-w-3xl">
-        <h4 className="font-semibold text-blue-900 flex items-center gap-2 mb-2">
-          <Shield size={18} className="text-blue-600"/>
+      <div className="bg-surface-blue/50 border border-blue-200/50 rounded-3xl p-6 shadow-sm max-w-3xl">
+        <h4 className="font-black text-blue-600 flex items-center gap-3 mb-3 text-lg">
+          <Shield size={22} className="text-blue-500"/>
           How CodeStreak uses your integrations
         </h4>
-        <ul className="text-sm text-blue-800/80 space-y-1.5 list-disc pl-5">
-          <li><strong>VS Code:</strong> Collects activity metadata only. We do not collect source code or absolute file paths.</li>
-          <li><strong>GitHub:</strong> Requests read-only access to repository and commit activity. Your OAuth access token is stored securely server-side and never displayed.</li>
+        <ul className="text-sm text-blue-900/80 space-y-2.5 list-disc pl-6 font-medium">
+          <li><strong className="font-bold text-blue-900">VS Code:</strong> Collects activity metadata only. We do not collect source code or absolute file paths.</li>
+          <li><strong className="font-bold text-blue-900">GitHub:</strong> Requests read-only access to repository and commit activity. Your OAuth access token is stored securely server-side and never displayed.</li>
         </ul>
       </div>
     </DashboardLayout>
