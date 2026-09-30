@@ -24,7 +24,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   return (
     <DashboardSearchContext.Provider value={{ searchQuery, setSearchQuery }}>
-      <div className="min-h-screen bg-background flex flex-col md:flex-row text-text font-sans">
+      <div className="min-h-screen md:h-screen md:overflow-hidden bg-background flex flex-col md:flex-row text-text font-sans">
         {/* Desktop Sidebar */}
       <aside className="hidden md:flex w-64 border-r border-sidebar-border bg-sidebar-bg text-sidebar-text flex-shrink-0 flex-col">
         <div className="h-20 flex items-center px-8">
